@@ -14,6 +14,7 @@ class ApiDocsTests extends IntegrationTest {
     void describesTheApi() throws Exception {
         mvc.perform(get("/v3/api-docs")).andExpect(status().isOk())
                 .andExpect(jsonPath("$.info.title").value("Silver Screen API"))
+                .andExpect(jsonPath("$.servers[0].url").value("/"))
                 .andExpect(jsonPath("$.paths['/bookings'].post").exists())
                 .andExpect(jsonPath("$.paths['/admin/sales'].get").exists())
                 .andExpect(jsonPath("$.components.securitySchemes.login").exists());

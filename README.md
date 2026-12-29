@@ -2,11 +2,57 @@
 
 A student project inspired by BookMyShow, and not connected to that company. Payments are simulated and no real tickets are sold.
 
-A complete ticket booking system built with Java 17, Spring Boot 3, React, MySQL, MongoDB, Kafka, Redis, and Docker.
+**Live site:** https://silver-screen-delta.vercel.app (free hosting: after a quiet time, the first visit can wait a few minutes until the server has started)
+
+| | |
+|---|---|
+| ![Start page with search, filters and posters](docs/home.jpg) | ![Movie page with cast and showtimes](docs/movie.jpg) |
+| ![Seat map with two chosen seats](docs/seats.jpg) | ![Ticket with a QR code](docs/ticket.jpg) |
+
+**Built with** Java 17, Spring Boot 3, React 18, MySQL, MongoDB, Redis, Kafka and Docker.
+
+**What it does**
+
+- Search by title, actor or director, filter by language, genre and rating, and pick a day, city and theatre
+- A seat map that refreshes itself, a 10-minute hold with a countdown, simulated payment by UPI, card, wallet or net banking, and a PDF ticket with a QR code
+- Cancelling with a refund until 2 hours before the show, and the history of every booking
+- Profile page: change the name or password, or sign out on all devices
+- Admin page: add, change and remove movies, theatres, screens and shows, cancel a show with refunds for everyone, and see the sales
 
 ---
 
-## 🚀 ONE COMMAND TO RUN EVERYTHING
+## 🏗️ Architecture
+
+```mermaid
+flowchart LR
+    Browser["React website<br/>(Vercel, or Nginx in Docker)"] -->|JSON + JWT| API["Spring Boot API<br/>(Render, or Docker)"]
+    API -->|movies, seats, bookings, payments| SQL[(MySQL or TiDB)]
+    API -->|cast, search, booking history| Mongo[(MongoDB, optional)]
+    API -->|theatres of a city| Redis[(Redis, optional)]
+    SQL -->|saved events| Outbox[Outbox sender]
+    Outbox --> Kafka{{Kafka, optional}}
+    Kafka --> Notify[Notifications]
+    Kafka --> Audit[Audit log and history]
+    Kafka -->|failed 3 times| DLT[Dead-letter topics]
+    Prometheus --> API
+    Grafana --> Prometheus
+```
+
+MySQL alone decides about seats and money. Without MongoDB, Redis or Kafka the site still books and sells; without Kafka the events are handled inside the app.
+
+```
+backend/      Spring Boot: controller, service, repository, entity, dto, security, kafka, mongo, cache
+              src/main/resources/db/migration: the database, step by step (Flyway)
+frontend/     React: pages, components, store (Redux Toolkit), services/api.js, utils
+              src/test: website tests    e2e: one test of the whole site in a real browser
+hosting/      Demo data for TiDB Cloud, and the backup script
+load-test/    Measures the backend with 100 users at once
+monitoring/   Prometheus alerts and the Grafana dashboard
+```
+
+---
+
+## 🚀 Run it with Docker
 
 First time only: copy `.env.example` to `.env` and fill it in. The comments in the file say how to create each value. Git ignores `.env`, and nothing starts without it.
 
@@ -14,145 +60,68 @@ First time only: copy `.env.example` to `.env` and fill it in. The comments in t
 docker compose up --build
 ```
 
-All services start automatically in the correct order.
+| Service | Address | Sign in |
+|---|---|---|
+| Website | http://localhost:3000 | create an account, or use `ADMIN_EMAIL` and `ADMIN_PASSWORD` from `.env` |
+| API and its documentation | http://localhost:3001/swagger-ui.html | token from `POST /auth/login` |
+| Grafana | http://localhost:3002 | admin / `GRAFANA_PASSWORD` |
+| Prometheus and alerts | http://localhost:9090 | none, open on this computer only |
+| MySQL | localhost:3307, open on this computer only | root / `MYSQL_ROOT_PASSWORD` |
+| Redis, Kafka | not open outside Docker | |
 
 ---
 
-## 📦 What Starts
+## ✅ Tests
 
-| Service       | URL                              | Credentials          |
-|---------------|----------------------------------|----------------------|
-| Frontend (React) | http://localhost:3000         | Register to use      |
-| Backend API   | http://localhost:3001            | JWT protected        |
-| Grafana       | http://localhost:3002            | admin / `GRAFANA_PASSWORD` in `.env` |
-| Prometheus    | http://localhost:9090            | none, open on this PC only |
-| MySQL         | localhost:3307, open on this PC only | root / `MYSQL_ROOT_PASSWORD` in `.env` |
-| Redis, Kafka  | not open outside Docker          | Redis: `REDIS_PASSWORD` in `.env` |
+| What | How | Needs |
+|---|---|---|
+| 121 backend tests | `cd backend` and `mvnw.cmd package` (`./mvnw package` on Mac and Linux) | Java 17 or newer |
+| 21 website tests | `cd frontend`, `npm ci` and `npm test` | Node 22 (20.19 also works) |
+| The whole site in Chrome: sign up, hold a seat, pay, download the ticket, cancel | `npm run test:browser` | the running site |
 
----
+The tests start their own databases, and for one test their own Kafka. [GitHub Actions](.github/workflows/tests.yml) runs all three on every push.
 
-## 🏗️ Architecture
+### Load test
 
-```
-bookmyshow/
-├── backend/                     ← Spring Boot 3 (Java 17)
-│   └── src/main/java/com/bookmyshow/
-│       ├── controller/          ← REST API layer
-│       ├── service/             ← Business logic
-│       ├── repository/          ← Spring Data JPA
-│       ├── entity/              ← JPA entities
-│       ├── dto/                 ← Request/Response DTOs
-│       ├── security/            ← JWT auth + Spring Security
-│       ├── kafka/               ← Event producers & consumers
-│       ├── cache/               ← Redis configuration
-│       ├── mongo/               ← Movie details, search and booking history (MongoDB)
-│       ├── designpattern/       ← Strategy, Factory, Builder
-│       ├── exception/           ← Global error handling
-│       └── config/              ← App configuration
-├── frontend/                    ← React + Redux Toolkit
-│   └── src/
-│       ├── pages/               ← All page components
-│       ├── components/          ← Reusable UI components
-│       ├── store/slices/        ← Redux state
-│       └── services/api.js      ← Axios with JWT interceptor
-├── monitoring/
-│   └── prometheus/prometheus.yml
-└── docker-compose.yml           ← One-command startup
-```
+`node load-test/run.mjs http://localhost:3001` measured this on 29 December 2026, twice with nearly the same result:
+
+| 100 users at once | Result |
+|---|---|
+| Browse for 15 seconds without pauses | 720 to 735 requests per second, 95% under 0.17 s (movies, shows) and 0.23 s (seat map), no errors |
+| Book the same seat | 1 got it, 99 were told it is taken |
+| Each book and pay for another seat | 100 of 100 worked, all within 1.1 s |
+
+Backend, database and test ran on one laptop (Ryzen 5 5600H), without Redis and Kafka, and with the backend limited to 208 MB of Java memory as on Render. Render's free server is much slower, and was not measured.
 
 ---
 
-## 🎟️ Full Booking Flow
+## 🎟️ How a booking works
 
-1. **Register/Login** → JWT issued
-2. **Browse movies** → Redis cached (30 min TTL)
-3. **Pick a show** → Shows cached per movie (5 min TTL)
-4. **Select seats** → Seat map loaded per show/screen
-5. **Initiate booking** → Seats LOCKED with 10-min expiry (Optimistic Locking via `@Version`)
-6. **Choose payment** → UPI / Card / Wallet / NetBanking (Strategy Pattern)
-7. **Payment processed** → Circuit Breaker (Resilience4j) protects gateway
-8. **Booking CONFIRMED** → Seats marked BOOKED
-9. **Kafka events fired** → `booking-created`, `payment-completed`
-10. **Consumers react** → Notification + Audit consumers log independently (Observer Pattern)
+1. **Hold.** `POST /bookings` holds the seats for 10 minutes. Each seat of a show is a row with a version number (`@Version`). When two people take a seat at the same moment, the database accepts the first change only; the second is tried again, finds the seat taken, and gets a 409.
+2. **Pay.** `POST /payments` asks the payment provider (simulated) through a circuit breaker. A failed payment is saved and never repeated by itself, so nobody pays twice. If the seats were lost in the meantime, the money goes back.
+3. **Tell others.** The event is saved in the same transaction as the booking (outbox) and sent to Kafka afterwards, so no event is lost while Kafka is down. A message that fails three times is put aside in a `.DLT` topic.
+4. **Clean up.** Every minute, holds that ran out are released and their bookings closed.
 
----
-
-## 🧠 Design Patterns Used
-
-| Pattern    | Where                                                    |
-|------------|----------------------------------------------------------|
-| Strategy   | `PaymentStrategy` — UPI/Card/Wallet/NetBanking           |
-| Factory    | `PaymentStrategyFactory` — picks strategy by method enum |
-| Builder    | `BookingBuilder` — constructs valid booking aggregate     |
-| Singleton  | Kafka config via Spring `@Bean` (IoC-managed)            |
-| Observer   | Kafka producers/consumers — decoupled event reactions    |
+| Design pattern | Where |
+|---|---|
+| Strategy | `PaymentStrategy`: UPI, card, wallet, net banking |
+| Factory | `PaymentStrategyFactory` picks the strategy |
+| Builder | `BookingBuilder` creates a valid booking |
+| Observer | Kafka producers and consumers |
 
 ---
 
-## 🔐 Authentication
+## 📡 API
 
-```bash
-# Register
-POST http://localhost:8080/auth/register
-{ "name": "Raj", "email": "raj@example.com", "password": "secret123" }
+The full description, with a button to try every request, is at `/swagger-ui.html` on the backend. `API_DOCS=false` turns it off.
 
-# Login
-POST http://localhost:8080/auth/login
-{ "email": "raj@example.com", "password": "secret123" }
-# → returns { "token": "eyJ..." }
+| Who | Requests |
+|---|---|
+| Everyone | `GET /movies` (`?search=`, `?language=`, `?genre=`, `?minRating=`), `/movies/{id}`, `/theatres`, `/shows`, `/screens/{id}/shows/{showId}/seats`; `POST /auth/register`, `/auth/login` |
+| Signed in | `POST /bookings`, `GET /bookings`, `/bookings/{id}`, `/bookings/{id}/history`, `DELETE /bookings/{id}/cancel`, `POST /payments`, `GET` and `PUT /users/me`, `PUT /users/me/password`, `POST /users/me/sign-out-everywhere` |
+| Admin | `POST`, `PUT` and `DELETE` for movies, theatres, screens and shows; `GET /admin/sales?from=&to=` |
 
-# Use token
-Authorization: Bearer eyJ...
-```
-
----
-
-## 📡 API Reference
-
-### Movies (public GET, ADMIN POST)
-```
-GET  /movies          → list all active movies (Redis cached)
-GET  /movies?search=… → search by title, actor or director
-GET  /movies/{id}     → get movie by ID, with cast and directors
-POST /movies          → create movie [ADMIN]
-```
-
-### Theatres & Shows
-```
-GET  /theatres?city=Hyderabad  → theatres by city (Redis cached)
-GET  /shows?movieId=1          → upcoming shows for movie
-POST /shows                    → create show [ADMIN]
-```
-
-### Screens & Seats [ADMIN]
-```
-POST /screens                             → create screen (auto-generates seats)
-GET  /screens?theatreId=1                 → screens for theatre
-GET  /screens/{screenId}/shows/{showId}/seats → seat availability map
-```
-
-### Booking & Payment [USER]
-```
-POST   /bookings              → initiate booking (locks seats)
-GET    /bookings              → my bookings
-GET    /bookings/{id}         → booking details
-GET    /bookings/{id}/history → when it was booked, paid and cancelled
-DELETE /bookings/{id}/cancel  → cancel booking (releases seats)
-POST   /payments              → process payment
-GET    /payments/booking/{id} → payment details
-```
-
----
-
-## 🛠️ Admin Setup Flow (via Admin Dashboard at /admin)
-
-1. Create a Movie
-2. Create a Theatre
-3. Create a Screen → seats auto-generated
-4. Schedule a Show
-5. Users can now book!
-
-Or use the Admin page in the UI (log in with the `ADMIN_EMAIL` and `ADMIN_PASSWORD` you set in `.env`; copy `.env.example` to start).
+Send the token as `Authorization: Bearer ...`. Five wrong passwords for an account mean a wait of 15 minutes.
 
 ---
 
@@ -183,16 +152,22 @@ The website runs on Vercel, the backend on Render, and the database on TiDB Clou
 - An empty TiDB database cannot run the older migrations, because they use stored procedures. Copy the data first.
 - `DEMO_SHOWS=true` plans demo shows again when they are over, so there is always something to book.
 - Only `/actuator/health` is public. Docker also opens the metrics for Prometheus, on this computer only.
+- After a push to `main`, Render waits for the tests on GitHub and then updates the backend. The tests can also publish the website once the repository has `VERCEL_ORG_ID`, `VERCEL_PROJECT_ID` (variables) and `VERCEL_TOKEN` (secret).
 
----
+### Backups
 
-## ⚙️ Concurrency Handling
+`hosting/backup.ps1` saves the whole database in `backups/` (ignored by git) and keeps the newest 14 copies. It asks for the password each time.
 
-`showSeatInventoryEntity` has `@Version` (optimistic locking):
-- Two users select the same seat simultaneously
-- First commit succeeds, second gets `ObjectOptimisticLockingFailureException`
-- `@Retryable` in `bookingService` retries up to 3 times with 200ms backoff
-- Much better than pessimistic locking: zero DB lock overhead under normal load
+```powershell
+.\hosting\backup.ps1 -HostName <TiDB host> -User <TiDB user>
+.\hosting\backup.ps1 -HostName <TiDB host> -User <TiDB user> -Restore .\backups\<file>.sql -Database silver_screen_restored
+```
+
+A restore only goes into a new database, never over the old one. It was tested with MySQL 8.4: all 12 tables came back identical, and the backend started on the copy.
+
+### Demo data
+
+The migrations `V2`, `V4`, `V6` and `V7` add the demo movies, theatres and shows, and `V4` first deletes all shows. They stay because databases that already ran them check them on every start. For a real cinema, begin with an empty copy of the finished tables instead of these migrations.
 
 ---
 

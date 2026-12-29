@@ -23,6 +23,7 @@ target/
 node_modules/
 dist/
 coverage/
+backups/
 test-results/
 playwright-report/
 
