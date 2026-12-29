@@ -8,7 +8,7 @@ x-common-opts: &common-opts
 services:
 
   mysql:
-    image: mysql:8.0
+    image: mysql:8.4
     container_name: bookmyshow-mysql
     <<: *common-opts
     mem_limit: 1g
