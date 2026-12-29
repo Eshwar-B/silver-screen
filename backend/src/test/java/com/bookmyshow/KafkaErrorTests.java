@@ -37,7 +37,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 /** One bad message must not hold up the ones behind it (plan step 5.7). Uses a real Kafka inside the test. */
 @SpringJUnitConfig(classes = {KafkaTopicConfig.class, KafkaErrorTests.Listener.class})
-@EmbeddedKafka(kraft = true, partitions = 1, bootstrapServersProperty = "spring.kafka.bootstrap-servers",
+@EmbeddedKafka(partitions = 1, bootstrapServersProperty = "spring.kafka.bootstrap-servers",
         topics = {TOPIC_BOOKING_CANCELLED, TOPIC_BOOKING_CANCELLED + DEAD_LETTERS})
 class KafkaErrorTests {
 
@@ -63,7 +63,7 @@ class KafkaErrorTests {
     }
 
     private List<ConsumerRecord<String, byte[]>> putAside(int expected) {
-        var settings = KafkaTestUtils.consumerProps("test", "true", kafka);
+        var settings = KafkaTestUtils.consumerProps(kafka, "test", true);
         try (Consumer<String, byte[]> consumer = new DefaultKafkaConsumerFactory<>(settings, new StringDeserializer(),
                 new ByteArrayDeserializer()).createConsumer()) {
             kafka.consumeFromAnEmbeddedTopic(consumer, TOPIC_BOOKING_CANCELLED + DEAD_LETTERS);

@@ -12,7 +12,7 @@ import com.bookmyshow.service.RefundService;
 import com.bookmyshow.service.SalesReportService;
 import com.bookmyshow.support.IntegrationTest;
 import com.bookmyshow.util.IndiaTime;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;

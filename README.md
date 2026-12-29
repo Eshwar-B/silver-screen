@@ -9,7 +9,7 @@ A student project inspired by BookMyShow, and not connected to that company. Pay
 | ![Start page with search, filters and posters](docs/home.jpg) | ![Movie page with cast and showtimes](docs/movie.jpg) |
 | ![Seat map with two chosen seats](docs/seats.jpg) | ![Ticket with a QR code](docs/ticket.jpg) |
 
-**Built with** Java 17, Spring Boot 3, React 18, MySQL, MongoDB, Redis, Kafka and Docker.
+**Built with** Java 17, Spring Boot 4, React 18, MySQL, MongoDB, Redis, Kafka and Docker.
 
 **What it does**
 
@@ -87,7 +87,7 @@ The tests start their own databases, and for one test their own Kafka. [GitHub A
 
 | 100 users at once | Result |
 |---|---|
-| Browse for 15 seconds without pauses | 720 to 735 requests per second, 95% under 0.17 s (movies, shows) and 0.23 s (seat map), no errors |
+| Browse for 10 seconds without pauses | 690 requests per second, 95% under 0.19 s (movies, shows) and 0.23 s (seat map), no errors |
 | Book the same seat | 1 got it, 99 were told it is taken |
 | Each book and pay for another seat | 100 of 100 worked, all within 1.1 s |
 

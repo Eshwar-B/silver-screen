@@ -2,7 +2,7 @@ package com.bookmyshow;
 
 import com.bookmyshow.entity.userEntity;
 import com.bookmyshow.support.IntegrationTest;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -96,7 +96,7 @@ class AccountTests extends IntegrationTest {
     }
 
     private String tokenOf(ResultActions response) throws Exception {
-        return json.readTree(response.andReturn().getResponse().getContentAsString()).get("token").asText();
+        return json.readTree(response.andReturn().getResponse().getContentAsString()).get("token").asString();
     }
 
     private ResultActions send(String method, String path, String token, Object body) throws Exception {

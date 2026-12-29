@@ -5,8 +5,8 @@ import com.bookmyshow.kafka.event.BookingCreatedEvent;
 import com.bookmyshow.kafka.event.NotificationEvent;
 import com.bookmyshow.kafka.event.PaymentCompletedEvent;
 import com.bookmyshow.repository.outboxRepository;
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.ObjectMapper;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Component;
@@ -61,7 +61,7 @@ public class BookingEventProducer {
         }
         try {
             outbox.save(new OutboxEvent(topic, key, event.getClass().getSimpleName(), json.writeValueAsString(event)));
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             throw new IllegalStateException("Cannot store " + event.getClass().getSimpleName(), e);
         }
     }

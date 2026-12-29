@@ -9,7 +9,7 @@ import io.github.resilience4j.circuitbreaker.CircuitBreakerRegistry;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.mock.mockito.SpyBean;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 
 import java.time.LocalDateTime;
 
@@ -21,7 +21,7 @@ import static org.mockito.Mockito.*;
 /** What happens when the payment provider fails (plan steps 5.2 to 5.4). */
 class PaymentFailureTests extends IntegrationTest {
 
-    @SpyBean private UpiPaymentStrategy provider;
+    @MockitoSpyBean private UpiPaymentStrategy provider;
     @Autowired private paymentRepository payments;
     @Autowired private CircuitBreakerRegistry breakers;
 

@@ -10,13 +10,11 @@ import org.springframework.data.redis.cache.RedisCacheConfiguration;
 import org.springframework.data.redis.cache.RedisCacheManager;
 import org.springframework.data.redis.connection.RedisConnectionFactory;
 import org.springframework.data.redis.core.RedisTemplate;
-import org.springframework.data.redis.serializer.GenericJackson2JsonRedisSerializer;
+import org.springframework.data.redis.serializer.GenericJacksonJsonRedisSerializer;
 import org.springframework.data.redis.serializer.RedisSerializationContext;
 import org.springframework.data.redis.serializer.StringRedisSerializer;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.SerializationFeature;
-import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
+import tools.jackson.databind.ObjectMapper;
 
 import java.time.Duration;
 import java.util.HashMap;
@@ -31,17 +29,14 @@ public class RedisConfig {
     public static final String CACHE_SHOWS     = "shows";
 
     @Bean
-    public GenericJackson2JsonRedisSerializer jacksonSerializer() {
+    public GenericJacksonJsonRedisSerializer jacksonSerializer() {
         // Not a bean of its own: that would replace the JSON settings of the whole API
-        ObjectMapper mapper = new ObjectMapper();
-        mapper.registerModule(new JavaTimeModule());
-        mapper.disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS);
-        return new GenericJackson2JsonRedisSerializer(mapper);
+        return new GenericJacksonJsonRedisSerializer(new ObjectMapper()); // writes dates as text
     }
 
     @Bean
     public RedisTemplate<String, Object> redisTemplate(RedisConnectionFactory factory,
-                                                       GenericJackson2JsonRedisSerializer jacksonSerializer) {
+                                                       GenericJacksonJsonRedisSerializer jacksonSerializer) {
         RedisTemplate<String, Object> template = new RedisTemplate<>();
         template.setConnectionFactory(factory);
         template.setKeySerializer(new StringRedisSerializer());
@@ -54,7 +49,7 @@ public class RedisConfig {
 
     @Bean
     public CacheManager cacheManager(RedisConnectionFactory factory,
-                                      GenericJackson2JsonRedisSerializer jacksonSerializer,
+                                      GenericJacksonJsonRedisSerializer jacksonSerializer,
                                       @Value("${app.redis.enabled:true}") boolean redisEnabled) {
         // Without Redis every request reads the database, so nothing can be out of date
         if (!redisEnabled) return new NoOpCacheManager();
