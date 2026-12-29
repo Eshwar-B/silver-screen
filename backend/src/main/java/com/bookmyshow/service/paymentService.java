@@ -21,6 +21,7 @@ import io.github.resilience4j.retry.annotation.Retry;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
@@ -67,12 +68,7 @@ public class paymentService {
     public paymentResponseDto processPayment(String userEmail, paymentRequestDto request) {
         log.info("Processing payment for booking={} method={}", request.getBookingId(), request.getPaymentMethod());
 
-        bookingEntity booking = bookingRepository.findById(request.getBookingId())
-                .orElseThrow(() -> new BookingNotFoundException("Booking not found: " + request.getBookingId()));
-
-        if (!booking.getUser().getEmail().equals(userEmail)) {
-            throw new org.springframework.security.access.AccessDeniedException("Not your booking");
-        }
+        bookingEntity booking = requireOwnBooking(userEmail, request.getBookingId());
 
         if (booking.getBookingStatus() != bookingStatusEnum.INITIATED) {
             throw new ResponseStatusException(HttpStatus.CONFLICT,
@@ -154,10 +150,21 @@ public class paymentService {
     }
 
     @Transactional(readOnly = true)
-    public paymentResponseDto getPaymentByBookingId(Long bookingId) {
+    public paymentResponseDto getPaymentByBookingId(String userEmail, Long bookingId) {
+        // Check the owner first, so nobody else can tell whether the booking is paid
+        bookingEntity booking = requireOwnBooking(userEmail, bookingId);
         paymentEntity payment = paymentRepository.findByBookingId(bookingId)
                 .orElseThrow(() -> new BookingNotFoundException("Payment not found for booking: " + bookingId));
-        return toDto(payment, payment.getBooking());
+        return toDto(payment, booking);
+    }
+
+    private bookingEntity requireOwnBooking(String userEmail, Long bookingId) {
+        bookingEntity booking = bookingRepository.findById(bookingId)
+                .orElseThrow(() -> new BookingNotFoundException("Booking not found: " + bookingId));
+        if (!booking.getUser().getEmail().equals(userEmail)) {
+            throw new AccessDeniedException("Not your booking");
+        }
+        return booking;
     }
 
     /** Returns the booking's seats, or refuses if its lock on any of them has run out. */

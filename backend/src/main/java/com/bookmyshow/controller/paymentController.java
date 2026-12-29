@@ -25,6 +25,6 @@ public class paymentController {
 
     @GetMapping("/booking/{bookingId}")
     public paymentResponseDto getByBooking(Authentication auth, @PathVariable Long bookingId) {
-        return paymentService.getPaymentByBookingId(bookingId);
+        return paymentService.getPaymentByBookingId(auth.getName(), bookingId);
     }
 }
