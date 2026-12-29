@@ -1,0 +1,41 @@
+# Runs the backend on Render's free plan. In Render: New > Blueprint > pick this repository.
+# Render asks for the values marked "sync: false" and keeps them private. Never write them here.
+services:
+  - type: web
+    name: silver-screen-api
+    runtime: docker
+    rootDir: backend
+    plan: free
+    region: singapore
+    healthCheckPath: /actuator/health/liveness
+    envVars:
+      # The free plan has no room for these; the app works without them
+      - key: KAFKA_ENABLED
+        value: "false"
+      - key: REDIS_ENABLED
+        value: "false"
+      - key: LOG_LEVEL
+        value: INFO
+      # Plans the demo shows again when they are over
+      - key: DEMO_SHOWS
+        value: "true"
+      # Render creates this key by itself
+      - key: JWT_SECRET
+        generateValue: true
+      # Address of the website on Vercel, such as https://my-site.vercel.app
+      - key: ALLOWED_ORIGINS
+        sync: false
+      # jdbc:mysql://HOST:4000/silver_screen?sslMode=VERIFY_IDENTITY&connectionTimeZone=LOCAL
+      - key: DB_URL
+        sync: false
+      - key: DB_USERNAME
+        sync: false
+      - key: DB_PASSWORD
+        sync: false
+      # mongodb+srv://USER:PASSWORD@HOST/bookmyshow from MongoDB Atlas. The site also works without it.
+      - key: MONGODB_URI
+        sync: false
+      - key: ADMIN_EMAIL
+        sync: false
+      - key: ADMIN_PASSWORD
+        sync: false

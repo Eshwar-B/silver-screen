@@ -1,9 +1,9 @@
 apiVersion: 1
 
 providers:
-  - name: 'BookMyShow Dashboards'
+  - name: 'Silver Screen Dashboards'
     orgId: 1
-    folder: 'BookMyShow'
+    folder: 'Silver Screen'
     type: file
     disableDeletion: true
     editable: true

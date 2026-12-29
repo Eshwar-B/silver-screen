@@ -9,6 +9,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.kafka.annotation.KafkaListener;
 import org.springframework.messaging.handler.annotation.Payload;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.event.TransactionalEventListener;
 
 /**
  * OBSERVER PATTERN (Consumer side): Reacts to domain events published by producers.
@@ -22,6 +23,7 @@ public class NotificationConsumer {
 
     @KafkaListener(topics = KafkaTopicConfig.TOPIC_BOOKING_CREATED, groupId = "notification-group",
             containerFactory = "kafkaListenerContainerFactory")
+    @TransactionalEventListener(fallbackExecution = true) // used when Kafka is off
     public void onBookingCreated(@Payload BookingCreatedEvent event) {
         log.info("[NOTIFICATION] Booking created - sending confirmation to {}", event.userEmail());
         sendBookingConfirmation(event);
@@ -29,6 +31,7 @@ public class NotificationConsumer {
 
     @KafkaListener(topics = KafkaTopicConfig.TOPIC_PAYMENT_COMPLETED, groupId = "notification-group",
             containerFactory = "kafkaListenerContainerFactory")
+    @TransactionalEventListener(fallbackExecution = true) // used when Kafka is off
     public void onPaymentCompleted(@Payload PaymentCompletedEvent event) {
         log.info("[NOTIFICATION] Payment completed - sending ticket to {}", event.userEmail());
         sendTicketEmail(event);
@@ -36,6 +39,7 @@ public class NotificationConsumer {
 
     @KafkaListener(topics = KafkaTopicConfig.TOPIC_NOTIFICATION, groupId = "notification-group",
             containerFactory = "kafkaListenerContainerFactory")
+    @TransactionalEventListener(fallbackExecution = true) // used when Kafka is off
     public void onNotificationTriggered(@Payload NotificationEvent event) {
         log.info("[NOTIFICATION] type={} to={} subject={}", event.type(), event.recipientEmail(), event.subject());
         // In production: call email/SMS provider here
@@ -43,6 +47,7 @@ public class NotificationConsumer {
 
     @KafkaListener(topics = KafkaTopicConfig.TOPIC_BOOKING_CANCELLED, groupId = "notification-group",
             containerFactory = "kafkaListenerContainerFactory")
+    @TransactionalEventListener(fallbackExecution = true) // used when Kafka is off
     public void onBookingCancelled(@Payload BookingCancelledEvent event) {
         log.info("[NOTIFICATION] Booking cancelled - notifying {}", event.userEmail());
         sendCancellationEmail(event);

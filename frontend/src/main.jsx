@@ -4,6 +4,7 @@ import { Provider } from 'react-redux';
 import { BrowserRouter } from 'react-router-dom';
 import App from './App';
 import { store } from './store';
+import '@fontsource-variable/anek-latin/standard.css';
 import './index.css';
 
 const root = ReactDOM.createRoot(document.getElementById('root'));

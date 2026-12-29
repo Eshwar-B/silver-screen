@@ -17,6 +17,29 @@ spring:
   autoconfigure:
     exclude:
       - org.springframework.boot.autoconfigure.kafka.KafkaAutoConfiguration
+app:
+  allowed-origins: http://localhost:3000,https://allowed.example.com/
+  kafka:
+    enabled: false
+  redis:
+    enabled: false
+management:
+  endpoint:
+    health:
+      probes:
+        enabled: true
+  health:
+    redis:
+      enabled: false
+resilience4j:
+  circuitbreaker:
+    instances:
+      mongodb: # as in the main settings
+        sliding-window-size: 4
+        minimum-number-of-calls: 2
+        failure-rate-threshold: 50
+        wait-duration-in-open-state: 30s
+        permitted-number-of-calls-in-half-open-state: 1
 security:
   jwt:
     # Used by tests only

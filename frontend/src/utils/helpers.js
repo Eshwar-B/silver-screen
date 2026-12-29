@@ -1,26 +1,23 @@
-/**
- * Extract initials from a movie title (up to 2 characters).
- */
-export function getInitials(title) {
-  if (!title) return '?';
-  return title
-    .split(' ')
-    .filter(w => /[A-Za-z]/.test(w?.[0]))
-    .slice(0, 2)
-    .map(w => w[0].toUpperCase())
-    .join('');
+/** 200 → "3h 20m" */
+export function formatDuration(minutes) {
+  const hours = Math.floor(minutes / 60);
+  const rest = minutes % 60;
+  return [hours && `${hours}h`, rest && `${rest}m`].filter(Boolean).join(' ');
 }
 
-/**
- * Gradient backgrounds for poster fallbacks.
- */
-export const POSTER_GRADIENTS = [
-  'linear-gradient(135deg, #1a1a2e, #0f3460)',
-  'linear-gradient(135deg, #2d1b69, #11998e)',
-  'linear-gradient(135deg, #0f0c29, #302b63, #24243e)',
-  'linear-gradient(135deg, #20002c, #cbb4d4)',
-  'linear-gradient(135deg, #1a1a2e, #e94560)',
-  'linear-gradient(135deg, #0b0b0b, #333)',
-  'linear-gradient(135deg, #141e30, #243b55)',
-  'linear-gradient(135deg, #1f1c2c, #928dab)',
-];
+/** 1050 → "₹1,050" */
+export const formatMoney = (amount) => `₹${Number(amount || 0).toLocaleString('en-IN')}`;
+
+/** "30 Dec 2026". Other parts of a date can be asked for with `options`. */
+export const formatDate = (dateTime, options = { day: 'numeric', month: 'short', year: 'numeric' }) =>
+  new Date(dateTime).toLocaleDateString('en-IN', options);
+
+/** "10:00 am" */
+export const formatTime = (dateTime) =>
+  new Date(dateTime).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit', hour12: true });
+
+/** "F1, F2" */
+export const seatNames = (seats) => (seats || []).map(s => `${s.seatRow}${s.seatNumber}`).join(', ');
+
+/** (2, 'seat') → "2 seats" */
+export const count = (number, word) => `${number} ${word}${number === 1 ? '' : 's'}`;

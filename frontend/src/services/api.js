@@ -1,11 +1,24 @@
 import axios from 'axios';
+import { trackRequest } from './serverStatus';
 
 const API_BASE = import.meta.env.VITE_API_URL || '/api';
+
+// Free hosting stops the server when nobody visits, and it needs a few minutes to start again.
+// Until then, requests that only read are repeated. Bookings and payments are never sent twice.
+const START_UP_LIMIT = 10 * 60 * 1000;
+const RETRY_DELAY = 3000;
+
+function serverMayBeStarting({ config, response }) {
+  return config?.method === 'get' && navigator.onLine
+    // An answer with a message comes from our own server, so that one is awake
+    && (!response || ([502, 503, 504].includes(response.status) && !response.data?.message))
+    && Date.now() - config.startedAt < START_UP_LIMIT;
+}
 
 const api = axios.create({
   baseURL: API_BASE,
   headers: { 'Content-Type': 'application/json' },
-  timeout: 15000,
+  timeout: 120000,
 });
 
 // Request interceptor — attach JWT from localStorage
@@ -15,18 +28,33 @@ api.interceptors.request.use(
     if (token) {
       config.headers.Authorization = `Bearer ${token}`;
     }
+    if (!config.startedAt) { // not a repeat
+      config.startedAt = Date.now();
+      config.finish = trackRequest();
+    }
     return config;
   },
   (error) => Promise.reject(error)
 );
 
-// Response interceptor — handle 401 globally
+// Response interceptor — wait for a starting server, and handle 401 globally
 api.interceptors.response.use(
-  (response) => response,
-  (error) => {
+  (response) => {
+    response.config.finish();
+    return response;
+  },
+  async (error) => {
+    if (serverMayBeStarting(error)) {
+      await new Promise(resolve => setTimeout(resolve, RETRY_DELAY));
+      return api(error.config);
+    }
+    error.config?.finish?.();
+    // The pages show this message; without it they would only say "Login failed" or "Booking failed"
+    if (!error.response) error.response = { data: { message: 'The server did not answer. Please try again in a minute.' } };
+
     // A 401 from login itself means a wrong password: let the login page show the message
-    const isAuthRequest = error.config?.url?.startsWith('/auth/');
-    if (error.response?.status === 401 && !isAuthRequest) {
+    const isPublic = /^\/(auth|actuator)\//.test(error.config?.url);
+    if (error.response?.status === 401 && !isPublic) {
       localStorage.removeItem('token');
       localStorage.removeItem('user');
       window.location.href = '/login';
@@ -34,6 +62,9 @@ api.interceptors.response.use(
     return Promise.reject(error);
   }
 );
+
+/** Wakes the server as soon as the site opens, so signing in does not have to wait for it. */
+export const wakeServer = () => api.get('/actuator/health/liveness').catch(() => {});
 
 // ── Auth ──────────────────────────────────────────────────────────────────────
 export const authApi = {
@@ -50,6 +81,7 @@ export const userApi = {
 export const movieApi = {
   getAll: () => api.get('/movies'),
   getById: (id) => api.get(`/movies/${id}`),
+  search: (text) => api.get('/movies', { params: { search: text } }),
   create: (data) => api.post('/movies', data),
 };
 
@@ -80,6 +112,7 @@ export const bookingApi = {
   initiate: (data) => api.post('/bookings', data),
   getMyBookings: () => api.get('/bookings'),
   getById: (id) => api.get(`/bookings/${id}`),
+  getHistory: (id) => api.get(`/bookings/${id}/history`),
   cancel: (id) => api.delete(`/bookings/${id}/cancel`),
 };
 

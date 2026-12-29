@@ -1,6 +1,8 @@
 import React, { useState } from 'react';
-import { Link, useNavigate, useLocation } from 'react-router-dom';
+import { Link, NavLink, useNavigate } from 'react-router-dom';
 import { useSelector, useDispatch } from 'react-redux';
+import { Menu, X } from 'lucide-react';
+import { SITE_NAME } from '../../brand';
 import { logout } from '../../store/slices/authSlice';
 import AccountMenu from './AccountMenu';
 
@@ -8,90 +10,56 @@ export default function Navbar() {
   const { token, user } = useSelector(s => s.auth);
   const dispatch = useDispatch();
   const navigate = useNavigate();
-  const location = useLocation();
-  const [mobileOpen, setMobileOpen] = useState(false);
+  const [phoneMenuOpen, setPhoneMenuOpen] = useState(false);
 
-  const handleLogout = () => {
+  const signOut = () => {
     dispatch(logout());
     navigate('/login');
-    setMobileOpen(false);
+    setPhoneMenuOpen(false);
   };
 
-  const isActive = (path) => location.pathname === path;
-
-  const linkStyle = (path) => ({
-    ...styles.link,
-    color: isActive(path) ? '#fff' : '#aaa',
-    borderBottom: isActive(path) ? '2px solid var(--bms-red)' : '2px solid transparent',
-    paddingBottom: 4,
-  });
+  const links = (
+    <>
+      <NavLink to="/movies" className="nav-link">Movies</NavLink>
+      {token && <NavLink to="/my-bookings" className="nav-link">My bookings</NavLink>}
+      {user?.role === 'ADMIN' && <NavLink to="/admin" className="nav-link">Admin</NavLink>}
+    </>
+  );
 
   return (
-    <nav style={styles.nav}>
-      <div style={styles.inner}>
-        {/* Logo */}
-        <Link to="/movies" style={styles.logo}>
-          <svg width="28" height="28" viewBox="0 0 24 24" fill="none" style={{ marginRight: 6 }}>
-            <rect x="2" y="2" width="20" height="20" rx="4" fill="var(--bms-red)"/>
-            <path d="M8 7v10M16 7v10M7 8h10M7 12h10M7 16h10" stroke="#fff" strokeWidth="1.5" strokeLinecap="round"/>
-          </svg>
-          <span style={{ color: '#fff' }}>Book</span>
-          <span style={{ color: 'var(--bms-red)' }}>MyShow</span>
-        </Link>
+    <nav className="nav on-leaf" aria-label="Main">
+      <div className="nav-inner">
+        <Link to="/movies" className="wordmark">{SITE_NAME} <span className="demo-tag">Demo</span></Link>
+        <div className="nav-links nav-wide">{links}</div>
 
-        {/* Desktop Nav Links */}
-        <div style={styles.links}>
-          <Link to="/movies" style={linkStyle('/movies')}>Movies</Link>
-          {token && (
-            <Link to="/my-bookings" style={linkStyle('/my-bookings')}>My Bookings</Link>
-          )}
-        </div>
-
-        {/* Desktop Auth */}
-        <div style={styles.auth}>
-          {user?.role === 'ADMIN' && (
-            <Link to="/admin" className="btn btn-ghost btn-sm" style={{ color: '#f5c518' }}>
-              ⚙️ Admin
-            </Link>
-          )}
+        <div className="nav-end">
           {token ? (
             <>
               <AccountMenu user={user} />
-              <button onClick={handleLogout} className="btn btn-outline btn-sm">Logout</button>
+              <button type="button" onClick={signOut} className="nav-link nav-wide">Sign out</button>
             </>
           ) : (
             <>
-              <Link to="/login" className="btn btn-ghost btn-sm">Login</Link>
-              <Link to="/register" className="btn btn-primary btn-sm">Register</Link>
+              <NavLink to="/login" className="nav-link nav-wide">Sign in</NavLink>
+              <Link to="/register" className="btn btn-outline btn-sm nav-wide">Create account</Link>
             </>
           )}
+          <button type="button" className="nav-burger" onClick={() => setPhoneMenuOpen(!phoneMenuOpen)}
+                  aria-label="Menu" aria-expanded={phoneMenuOpen}>
+            {phoneMenuOpen ? <X size={24} aria-hidden="true" /> : <Menu size={24} aria-hidden="true" />}
+          </button>
         </div>
-
-        {/* Mobile hamburger */}
-        <button onClick={() => setMobileOpen(!mobileOpen)} style={styles.hamburger}>
-          <span style={{ ...styles.hamburgerLine, transform: mobileOpen ? 'rotate(45deg) translate(5px,5px)' : 'none' }} />
-          <span style={{ ...styles.hamburgerLine, opacity: mobileOpen ? 0 : 1 }} />
-          <span style={{ ...styles.hamburgerLine, transform: mobileOpen ? 'rotate(-45deg) translate(5px,-5px)' : 'none' }} />
-        </button>
       </div>
 
-      {/* Mobile Menu */}
-      {mobileOpen && (
-        <div style={styles.mobileMenu}>
-          <Link to="/movies" style={styles.mobileLink} onClick={() => setMobileOpen(false)}>Movies</Link>
-          {token && (
-            <Link to="/my-bookings" style={styles.mobileLink} onClick={() => setMobileOpen(false)}>My Bookings</Link>
-          )}
-          {user?.role === 'ADMIN' && (
-            <Link to="/admin" style={styles.mobileLink} onClick={() => setMobileOpen(false)}>Admin</Link>
-          )}
-          <hr style={styles.mobileDivider} />
+      {phoneMenuOpen && (
+        <div className="nav-phone-menu" onClick={(e) => { if (e.target.closest('a')) setPhoneMenuOpen(false); }}>
+          {links}
           {token ? (
-            <button onClick={handleLogout} style={{ ...styles.mobileLink, color: 'var(--bms-red)', border: 'none', textAlign: 'left', cursor: 'pointer' }}>Logout</button>
+            <button type="button" onClick={signOut} className="nav-link">Sign out</button>
           ) : (
             <>
-              <Link to="/login" style={styles.mobileLink} onClick={() => setMobileOpen(false)}>Login</Link>
-              <Link to="/register" style={styles.mobileLink} onClick={() => setMobileOpen(false)}>Register</Link>
+              <NavLink to="/login" className="nav-link">Sign in</NavLink>
+              <NavLink to="/register" className="nav-link">Create account</NavLink>
             </>
           )}
         </div>
@@ -99,48 +67,3 @@ export default function Navbar() {
     </nav>
   );
 }
-
-const styles = {
-  nav: { 
-    background: '#0f0f0f', borderBottom: '1px solid #1e1e1e', 
-    position: 'sticky', top: 0, zIndex: 1000,
-    backdropFilter: 'blur(20px)',
-  },
-  inner: { 
-    maxWidth: 1200, margin: '0 auto', padding: '0 20px', 
-    height: 64, display: 'flex', alignItems: 'center', gap: 32 
-  },
-  logo: { 
-    fontSize: 22, fontWeight: 800, color: '#f0f0f0', 
-    letterSpacing: '-0.5px', flexShrink: 0, 
-    display: 'flex', alignItems: 'center',
-  },
-  links: { display: 'flex', gap: 24, flex: 1, '@media (max-width: 768px)': { display: 'none' } },
-  link: { 
-    fontSize: 14, fontWeight: 500, transition: 'all 0.2s',
-    textDecoration: 'none', paddingBottom: 4,
-  },
-  auth: { 
-    display: 'flex', alignItems: 'center', gap: 10, flexShrink: 0, position: 'relative',
-    '@media (max-width: 768px)': { display: 'none' } 
-  },
-  hamburger: {
-    display: 'none', flexDirection: 'column', gap: 4,
-    background: 'none', border: 'none', cursor: 'pointer',
-    padding: 8, marginLeft: 'auto',
-    '@media (max-width: 768px)': { display: 'flex' } 
-  },
-  hamburgerLine: {
-    width: 22, height: 2, background: '#aaa', borderRadius: 2,
-    transition: 'all 0.3s',
-  },
-  mobileMenu: {
-    background: '#111', borderTop: '1px solid #1e1e1e',
-    padding: '8px 20px', display: 'flex', flexDirection: 'column', gap: 2,
-  },
-  mobileLink: {
-    padding: '12px 0', color: '#ccc', fontSize: 14, fontWeight: 500,
-    textDecoration: 'none', display: 'block',
-  },
-  mobileDivider: { border: 'none', borderTop: '1px solid #1e1e1e', margin: '4px 0' },
-};

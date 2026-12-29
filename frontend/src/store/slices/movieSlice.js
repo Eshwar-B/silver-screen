@@ -17,10 +17,12 @@ const movieSlice = createSlice({
   reducers: { clearSelected: (state) => { state.selected = null; } },
   extraReducers: (builder) => {
     builder
-      .addCase(fetchMovies.pending, (state) => { state.loading = true; })
+      .addCase(fetchMovies.pending, (state) => { state.loading = true; state.error = null; })
       .addCase(fetchMovies.fulfilled, (state, action) => { state.loading = false; state.list = action.payload; })
       .addCase(fetchMovies.rejected, (state, action) => { state.loading = false; state.error = action.payload; })
-      .addCase(fetchMovieById.fulfilled, (state, action) => { state.selected = action.payload; });
+      .addCase(fetchMovieById.pending, (state) => { state.loading = true; state.selected = null; })
+      .addCase(fetchMovieById.fulfilled, (state, action) => { state.loading = false; state.selected = action.payload; })
+      .addCase(fetchMovieById.rejected, (state) => { state.loading = false; });
   },
 });
 

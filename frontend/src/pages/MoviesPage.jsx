@@ -1,293 +1,195 @@
 import React, { useEffect, useState, useMemo } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
-import { useNavigate } from 'react-router-dom';
+import { Link } from 'react-router-dom';
+import { Search, SlidersHorizontal, X } from 'lucide-react';
+import ErrorMessage from '../components/common/ErrorMessage';
+import Poster from '../components/common/Poster';
+import Rating from '../components/common/Rating';
+import { movieApi } from '../services/api';
 import { fetchMovies } from '../store/slices/movieSlice';
-import { getInitials, POSTER_GRADIENTS } from '../utils/helpers';
+import { count, formatDuration } from '../utils/helpers';
 
-function MoviePoster({ movie }) {
-  const [failed, setFailed] = useState(false);
-  const gradientIndex = (movie.id || 0) % POSTER_GRADIENTS.length;
-  if (movie.posterUrl && !failed) {
-    return (
-      <img src={movie.posterUrl} alt={movie.title} style={styles.posterImg}
-           loading="lazy"
-           onError={() => setFailed(true)}
-      />
-    );
-  }
+const NO_FILTERS = { language: '', genre: '', rating: '' };
+
+const NONE = [];
+
+/** Ids of movies the server finds for this text: by actor, by director or with a small spelling mistake. */
+function useServerSearch(text) {
+  const [answer, setAnswer] = useState({ text: '', ids: NONE });
+  const needed = text.length >= 3;
+  useEffect(() => {
+    if (!needed) return undefined;
+    let outdated = false;
+    const finish = (ids) => { if (!outdated) setAnswer({ text, ids }); };
+    const timer = setTimeout(() => {
+      movieApi.search(text)
+        .then(r => finish(r.data.map(m => m.id)))
+        .catch(() => finish(NONE)); // the titles on this page can still be searched
+    }, 300);
+    return () => { outdated = true; clearTimeout(timer); };
+  }, [text, needed]);
+  const answered = answer.text === text;
+  return { ids: needed && answered ? answer.ids : NONE, searching: needed && !answered };
+}
+
+function MovieCard({ movie }) {
   return (
-    <div style={{ ...styles.posterInner, background: POSTER_GRADIENTS[gradientIndex] }}>
-      <div style={styles.initialsCircle}>{getInitials(movie.title)}</div>
-      {movie.genre && <span style={styles.genreBadge}>{movie.genre}</span>}
-    </div>
+    <Link to={`/movies/${movie.id}`} className="movie-card">
+      <Poster movie={movie} lazy>
+        {movie.status === 'COMING_SOON' && <span className="coming-soon">Coming soon</span>}
+      </Poster>
+      <h3 className="title">{movie.title}</h3>
+      <p className="soft">{movie.language}, {movie.genre}</p>
+      <p className="soft">{formatDuration(movie.durationMinutes)}</p>
+      <Rating value={movie.rating} />
+    </Link>
   );
 }
 
-function StarRating({ rating }) {
-  if (!rating) return null;
-  const stars = Math.round(rating / 2);
+/** One group of filter buttons. Pressing the chosen button again clears it. */
+function FilterGroup({ label, options, value, onChange }) {
   return (
-    <span style={{ color: '#f5c518', fontWeight: 700, fontSize: 13 }}>
-      {'★'.repeat(stars)}{'☆'.repeat(5 - stars)} {rating.toFixed(1)}
-    </span>
-  );
-}
-
-function SkeletonCard() {
-  return (
-    <div className="card" style={{ cursor: 'pointer' }}>
-      <div className="skeleton" style={{ height: 260, borderRadius: 0 }} />
-      <div style={{ padding: 16 }}>
-        <div className="skeleton" style={{ height: 20, width: '70%', marginBottom: 10 }} />
-        <div className="skeleton" style={{ height: 14, width: '50%', marginBottom: 8 }} />
-        <div className="skeleton" style={{ height: 36, width: '100%', borderRadius: 6 }} />
+    <div className="filter-group" role="group" aria-label={label}>
+      <div className="filter-head">
+        <h3 className="title">{label}</h3>
+        {value && <button type="button" className="text-link small" onClick={() => onChange('')}>Clear</button>}
+      </div>
+      <div className="chips">
+        <Chips options={options} value={value} onChange={onChange} />
       </div>
     </div>
   );
+}
+
+function Chips({ options, value, onChange }) {
+  return options.map(o => (
+    <button key={o.value} type="button" className="chip" aria-pressed={value === o.value}
+            onClick={() => onChange(value === o.value ? '' : o.value)}>
+      {o.label} <span>{o.count}</span>
+    </button>
+  ));
+}
+
+/** The different values of one movie field with how many movies have them, most common first. */
+function optionsOf(list, field) {
+  const counts = {};
+  list.forEach(m => { if (m[field]) counts[m[field]] = (counts[m[field]] || 0) + 1; });
+  return Object.keys(counts).sort((a, b) => counts[b] - counts[a]).map(v => ({ value: v, label: v, count: counts[v] }));
 }
 
 export default function MoviesPage() {
   const dispatch = useDispatch();
-  const navigate = useNavigate();
   const { list, loading, error } = useSelector(s => s.movies);
-  
+
   const [search, setSearch] = useState('');
-  const [filterLanguage, setFilterLanguage] = useState('');
-  const [filterGenre, setFilterGenre] = useState('');
-  const [filterRating, setFilterRating] = useState('');
-  const [showFilters, setShowFilters] = useState(false);
+  const [filters, setFilters] = useState(NO_FILTERS);
+  const [showFilters, setShowFilters] = useState(false); // only matters on small screens
 
   useEffect(() => { dispatch(fetchMovies()); }, [dispatch]);
 
-  // Extract unique languages and genres for filter dropdowns
-  const languages = useMemo(() => [...new Set(list.map(m => m.language).filter(Boolean))], [list]);
-  const genres = useMemo(() => [...new Set(list.map(m => m.genre).filter(Boolean))], [list]);
+  const languages = useMemo(() => optionsOf(list, 'language'), [list]);
+  const genres = useMemo(() => optionsOf(list, 'genre'), [list]);
+  const ratings = useMemo(() => ['8', '7', '6'].map(value => (
+    { value, label: `${value} and up`, count: list.filter(m => m.rating >= Number(value)).length }
+  )), [list]);
+  const highestRated = useMemo(() => (
+    list.filter(m => m.posterUrl && m.rating).sort((a, b) => b.rating - a.rating).slice(0, 3)
+  ), [list]);
 
-  // Filter and search
+  const text = search.trim().toLowerCase();
+  const { ids: alsoFound, searching } = useServerSearch(text);
+
   const filtered = useMemo(() => {
-    return list.filter(m => {
-      if (search && !m.title.toLowerCase().includes(search.toLowerCase())) return false;
-      if (filterLanguage && m.language !== filterLanguage) return false;
-      if (filterGenre && m.genre !== filterGenre) return false;
-      if (filterRating && m.rating) {
-        const min = parseFloat(filterRating);
-        if (m.rating < min) return false;
-      }
-      return true;
-    });
-  }, [list, search, filterLanguage, filterGenre, filterRating]);
+    const allowed = list.filter(m => (
+      (!filters.language || m.language === filters.language)
+      && (!filters.genre || m.genre === filters.genre)
+      && (!filters.rating || m.rating >= Number(filters.rating))
+    ));
+    const hasTitle = m => m.title.toLowerCase().includes(text);
+    return [...allowed.filter(hasTitle), ...allowed.filter(m => !hasTitle(m) && alsoFound.includes(m.id))];
+  }, [list, text, alsoFound, filters]);
 
-  // Loading skeleton
-  if (loading && list.length === 0) {
-    return (
-      <div className="page-container">
-        <div className="skeleton" style={{ height: 36, width: 200, marginBottom: 24 }} />
-        <div className="grid-3">
-          {[1,2,3,4,5,6].map(i => <SkeletonCard key={i} />)}
-        </div>
-      </div>
-    );
-  }
-
-  if (error) return (
-    <div className="page-container">
-      <div className="error-msg">{error}</div>
-    </div>
-  );
+  const setFilter = (name) => (value) => setFilters(f => ({ ...f, [name]: value }));
+  const activeFilters = Object.values(filters).filter(Boolean).length;
+  const isFiltered = Boolean(search) || activeFilters > 0;
+  const clearAll = () => { setSearch(''); setFilters(NO_FILTERS); };
+  const firstLoad = loading && list.length === 0;
+  const stillSearching = searching && filtered.length === 0;
 
   return (
-    <div className="page-container">
-      {/* Hero Header */}
-      <div style={styles.hero}>
-        <h1 style={styles.heroTitle}>
-          Discover <span style={{ color: 'var(--bms-red)' }}>Movies</span>
-        </h1>
-        <p style={styles.heroSub}>Browse trending movies in Hyderabad</p>
-      </div>
+    <>
+      <header className="opening">
+        <div className="opening-inner">
+          <div className="opening-text">
+            <h1 className="display">What are we watching?</h1>
+            <p>
+              {list.length > 0 ? `${count(list.length, 'movie')} to choose from` : 'Movies'} in Hyderabad theatres.
+              Pick one, choose your seats and go.
+            </p>
+            <div className="search">
+              <Search size={22} aria-hidden="true" />
+              <input className="input" type="search" placeholder="Movie, actor or director" aria-label="Search by movie, actor or director"
+                     value={search} onChange={e => setSearch(e.target.value)} />
+              {search && (
+                <button type="button" aria-label="Clear search" onClick={() => setSearch('')}><X size={22} aria-hidden="true" /></button>
+              )}
+            </div>
+          </div>
 
-      {/* Search & Filter Bar */}
-      <div style={styles.filterBar}>
-        <div style={styles.searchWrapper}>
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#888" strokeWidth="2" style={{ flexShrink: 0 }}>
-            <circle cx="11" cy="11" r="8"/>
-            <path d="M21 21l-4.35-4.35"/>
-          </svg>
-          <input
-            style={styles.searchInput}
-            placeholder="Search movies..."
-            value={search}
-            onChange={e => setSearch(e.target.value)}
-          />
-          {(search || filterLanguage || filterGenre || filterRating) && (
-            <button style={styles.clearBtn} onClick={() => { setSearch(''); setFilterLanguage(''); setFilterGenre(''); setFilterRating(''); }}>
-              ✕
-            </button>
+          {highestRated.length === 3 && (
+            <div className="standees" role="group" aria-label="Highest rated movies">
+              {highestRated.map(movie => (
+                <Link key={movie.id} to={`/movies/${movie.id}`} className="standee">
+                  <Rating value={movie.rating} />
+                  <Poster movie={movie} alt={movie.title} />
+                </Link>
+              ))}
+            </div>
           )}
         </div>
-        <button 
-          className={`btn ${showFilters ? 'btn-primary' : 'btn-outline'} btn-sm`}
-          onClick={() => setShowFilters(!showFilters)}
-        >
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-            <path d="M22 3H2l8 9.46V19l4 2v-8.54L22 3z"/>
-          </svg>
-          Filters
-          {(filterLanguage || filterGenre || filterRating) && <span style={styles.filterDot} />}
-        </button>
-      </div>
+      </header>
 
-      {/* Filter Dropdowns */}
-      {showFilters && (
-        <div style={styles.filterDropdowns}>
-          <select 
-            className="input" style={{ flex: 1, minWidth: 140 }}
-            value={filterLanguage} 
-            onChange={e => setFilterLanguage(e.target.value)}
-          >
-            <option value="">All Languages</option>
-            {languages.map(l => <option key={l} value={l}>{l}</option>)}
-          </select>
-          <select 
-            className="input" style={{ flex: 1, minWidth: 140 }}
-            value={filterGenre} 
-            onChange={e => setFilterGenre(e.target.value)}
-          >
-            <option value="">All Genres</option>
-            {genres.map(g => <option key={g} value={g}>{g}</option>)}
-          </select>
-          <select 
-            className="input" style={{ flex: 1, minWidth: 140 }}
-            value={filterRating} 
-            onChange={e => setFilterRating(e.target.value)}
-          >
-            <option value="">Any Rating</option>
-            <option value="8">8+ ★</option>
-            <option value="7">7+ ★</option>
-            <option value="6">6+ ★</option>
-          </select>
-        </div>
-      )}
+      <div className="page movies-layout">
+        <aside className={`movies-filters ${showFilters ? 'is-open' : ''}`} id="movie-filters" aria-label="Filters">
+          <FilterGroup label="Language" options={languages} value={filters.language} onChange={setFilter('language')} />
+          <FilterGroup label="Rating" options={ratings} value={filters.rating} onChange={setFilter('rating')} />
+          <FilterGroup label="Genre" options={genres} value={filters.genre} onChange={setFilter('genre')} />
+        </aside>
 
-      {/* Results Count */}
-      {!loading && (
-        <p style={{ color: '#666', fontSize: 13, marginBottom: 16 }}>
-          {filtered.length} movie{filtered.length !== 1 ? 's' : ''}
-          {(search || filterLanguage || filterGenre || filterRating) ? ' found' : ' showing'}
-        </p>
-      )}
-
-      {/* Movie Grid */}
-      {filtered.length === 0 ? (
-        <div style={styles.empty}>
-          <div style={{ fontSize: 48, marginBottom: 16 }}>🎥</div>
-          <p style={{ color: '#666', fontSize: 16 }}>No movies match your filters.</p>
-          <button className="btn btn-outline btn-sm" style={{ marginTop: 12 }} onClick={() => { setSearch(''); setFilterLanguage(''); setFilterGenre(''); setFilterRating(''); }}>
-            Clear Filters
-          </button>
-        </div>
-      ) : (
-        <div className="grid-3 animate-stagger">
-          {filtered.map(movie => (
-            <div key={movie.id} className="card" style={styles.movieCard}
-                 onClick={() => navigate(`/movies/${movie.id}`)}>
-              {/* Poster */}
-              <div style={styles.poster}>
-                {movie.status === 'COMING_SOON' && (
-                  <div style={styles.comingSoon}>Coming Soon</div>
-                )}
-                <MoviePoster movie={movie} />
-                {movie.rating && (
-                  <div style={styles.ratingBadge}>
-                    <StarRating rating={movie.rating} />
-                  </div>
-                )}
+        <section aria-label="Movies">
+          <div className="small-screen-only small-screen-filters" style={{ marginBottom: 14 }}>
+            <button type="button" className="chip" aria-expanded={showFilters} aria-controls="movie-filters" aria-pressed={showFilters}
+                    onClick={() => setShowFilters(!showFilters)}>
+              <SlidersHorizontal size={18} aria-hidden="true" /> Filters{activeFilters > 0 && ` (${activeFilters})`}
+            </button>
+            {!showFilters && (
+              <div className="chip-scroller" role="group" aria-label="Language">
+                <Chips options={languages} value={filters.language} onChange={setFilter('language')} />
               </div>
-              {/* Info */}
-              <div style={styles.info}>
-                <h3 style={styles.title}>{movie.title}</h3>
-                <div style={styles.meta}>
-                  <span style={styles.metaItem}>
-                    <span style={{ color: '#888' }}>🌐</span> {movie.language}
-                  </span>
-                  <span style={styles.metaDivider}>|</span>
-                  <span style={styles.metaItem}>{movie.genre}</span>
-                </div>
-                <div style={styles.meta}>
-                  <span style={styles.metaItem}>⏱ {movie.durationMinutes} min</span>
-                </div>
-                <button 
-                  className={`btn ${movie.status === 'COMING_SOON' ? 'btn-outline' : 'btn-primary'}`} 
-                  style={{ width: '100%', marginTop: 12 }}
-                >
-                  {movie.status === 'COMING_SOON' ? 'Notify Me' : 'Book Tickets'}
-                </button>
-              </div>
+            )}
+          </div>
+
+          {error ? <ErrorMessage>{error}</ErrorMessage> : (
+            <p className="movies-count" role="status">
+              {firstLoad ? 'Loading movies…' : stillSearching ? 'Searching…' : isFiltered ? `${count(filtered.length, 'movie')} found` : 'Now showing'}
+              {isFiltered && <button type="button" className="text-link" onClick={clearAll}>Show all movies</button>}
+            </p>
+          )}
+
+          {!firstLoad && !stillSearching && !error && filtered.length === 0 ? (
+            <div className="empty">
+              <h2 className="section-title">{isFiltered ? 'No movie matches' : 'Nothing is showing right now'}</h2>
+              <p>{isFiltered ? 'Check the spelling, or take away a filter.' : 'New movies appear here as soon as they are added.'}</p>
             </div>
-          ))}
-        </div>
-      )}
-    </div>
+          ) : (
+            <div className="movie-grid">
+              {firstLoad
+                ? [1, 2, 3, 4, 5, 6, 7, 8].map(i => <div key={i} className="skeleton" style={{ aspectRatio: '1 / 2' }} />)
+                : filtered.map(movie => <MovieCard key={movie.id} movie={movie} />)}
+            </div>
+          )}
+        </section>
+      </div>
+    </>
   );
 }
-
-const styles = {
-  hero: { marginBottom: 28 },
-  heroTitle: { fontSize: 32, fontWeight: 800, marginBottom: 8, lineHeight: 1.2 },
-  heroSub: { color: '#666', fontSize: 15 },
-  // Filter bar
-  filterBar: { display: 'flex', gap: 12, marginBottom: 16, alignItems: 'center' },
-  searchWrapper: {
-    flex: 1, display: 'flex', alignItems: 'center', gap: 10,
-    background: '#111', border: '1.5px solid #2e2e2e', borderRadius: 10,
-    padding: '0 14px', maxWidth: 400,
-  },
-  searchInput: {
-    flex: 1, background: 'none', border: 'none', outline: 'none',
-    color: '#f0f0f0', fontSize: 14, padding: '10px 0',
-  },
-  clearBtn: {
-    background: 'none', border: 'none', color: '#555', cursor: 'pointer',
-    fontSize: 14, padding: 4,
-  },
-  filterDot: {
-    width: 6, height: 6, borderRadius: '50%', background: 'var(--bms-red)',
-    position: 'absolute', top: 2, right: 2,
-  },
-  filterDropdowns: {
-    display: 'flex', gap: 12, marginBottom: 20, flexWrap: 'wrap',
-  },
-  // Movie card
-  movieCard: { cursor: 'pointer' },
-  poster: { 
-    height: 280, 
-    background: 'linear-gradient(135deg, #1a1a2e 0%, #16213e 50%, #0f3460 100%)', 
-    display: 'flex', alignItems: 'center', justifyContent: 'center', 
-    overflow: 'hidden', position: 'relative',
-  },
-  posterImg: { width: '100%', height: '100%', objectFit: 'cover' },
-  posterInner: { display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 10, width: '100%', height: '100%' },
-  initialsCircle: {
-    width: 60, height: 60, borderRadius: '50%',
-    background: 'rgba(229,9,20,0.25)',
-    border: '2px solid rgba(255,255,255,0.15)',
-    display: 'flex', alignItems: 'center', justifyContent: 'center',
-    fontSize: 22, fontWeight: 800, color: '#fff',
-    letterSpacing: 1,
-  },
-  genreBadge: { background: 'rgba(229,9,20,0.8)', color: '#fff', padding: '4px 14px', borderRadius: 20, fontSize: 11, fontWeight: 600 },
-  ratingBadge: {
-    position: 'absolute', top: 10, right: 10,
-    background: 'rgba(0,0,0,0.8)', padding: '4px 10px', borderRadius: 6,
-  },
-  comingSoon: {
-    position: 'absolute', top: 10, left: 10, zIndex: 2,
-    background: 'rgba(245,197,24,0.9)', color: '#000',
-    padding: '4px 12px', borderRadius: 6, fontSize: 11, fontWeight: 700,
-  },
-  info: { padding: '16px' },
-  title: { fontSize: 17, fontWeight: 700, marginBottom: 8, lineHeight: 1.3 },
-  meta: { display: 'flex', gap: 8, marginBottom: 6, alignItems: 'center' },
-  metaItem: { fontSize: 12, color: '#888' },
-  metaDivider: { color: '#333', fontSize: 12 },
-  empty: { textAlign: 'center', padding: '60px 20px' },
-};

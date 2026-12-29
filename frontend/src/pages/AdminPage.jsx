@@ -1,165 +1,143 @@
 import React, { useState } from 'react';
+import { CircleCheck } from 'lucide-react';
+import ErrorMessage from '../components/common/ErrorMessage';
+import Field from '../components/common/Field';
 import { movieApi, theatreApi, screenApi, showApi } from '../services/api';
 
 const TABS = ['Movies', 'Theatres', 'Screens', 'Shows'];
 
+/** "Prabhas,  Rana " → ["Prabhas", "Rana"] */
+const names = (text) => text.split(',').map(name => name.trim()).filter(Boolean);
+
+const addMovie = ({ directors, cast, ...movie }) => movieApi.create({
+  ...movie, durationMinutes: +movie.durationMinutes, details: { directors: names(directors), cast: names(cast) },
+});
+
 export default function AdminPage() {
   const [tab, setTab] = useState('Movies');
   const [status, setStatus] = useState('');
-  const [error, setError]   = useState('');
+  const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
 
-  // ── Movie form ──────────────────────────────────────────────────────
-  const [movie, setMovie] = useState({ title:'', description:'', durationMinutes:'', language:'Hindi', genre:'Action', releaseDate:'', posterUrl:'' });
+  const [movie, setMovie] = useState({ title: '', description: '', durationMinutes: '', language: 'Hindi', genre: 'Action', releaseDate: '', posterUrl: '', directors: '', cast: '' });
+  const [theatre, setTheatre] = useState({ name: '', city: '', address: '' });
+  const [screen, setScreen] = useState({ theatreId: '', name: '', totalRows: '10', totalSeatsPerRow: '20' });
+  const [show, setShow] = useState({ movieId: '', screenId: '', showStartTime: '', showEndTime: '', basePrice: '250' });
 
-  // ── Theatre form ────────────────────────────────────────────────────
-  const [theatre, setTheatre] = useState({ name:'', city:'', address:'' });
+  /** The value and change handler of one box in a form */
+  const box = (form, setForm, name) => ({ value: form[name], onChange: value => setForm({ ...form, [name]: value }) });
 
-  // ── Screen form ─────────────────────────────────────────────────────
-  const [screen, setScreen] = useState({ theatreId:'', name:'', totalRows:'10', totalSeatsPerRow:'20' });
-
-  // ── Show form ───────────────────────────────────────────────────────
-  const [show, setShow] = useState({ movieId:'', screenId:'', showStartTime:'', showEndTime:'', basePrice:'250' });
-
-  const ok  = (msg) => { setStatus(msg); setError(''); };
-  const err = (msg) => { setError(msg);  setStatus(''); };
-
-  const submit = async (fn) => {
+  const submit = (what, send) => async (e) => {
+    e.preventDefault();
     setLoading(true); setStatus(''); setError('');
-    try { const r = await fn(); ok(`✅ Created successfully! ID: ${r.data.id}`); }
-    catch (e) { err(e.response?.data?.message || e.message || 'Request failed'); }
+    try {
+      const r = await send();
+      setStatus(`${what} added. Its ID is ${r.data.id}.`);
+      if (what === 'Movie' && !r.data.details && (movie.directors || movie.cast)) {
+        setError('The directors and cast could not be saved, because the movie details database is not available.');
+      }
+    }
+    catch (err) { setError(err.response?.data?.message || err.message || 'The request failed. Try again.'); }
     finally { setLoading(false); }
   };
 
-  return (
-    <div className="page-container">
-      <h1 className="page-title">⚙️ Admin Dashboard</h1>
+  const button = (label) => (
+    <button type="submit" className="btn btn-primary btn-lg" style={{ alignSelf: 'flex-start' }} disabled={loading}>{loading ? 'Saving…' : label}</button>
+  );
 
-      {/* Tabs */}
-      <div style={styles.tabs}>
+  return (
+    <div className="page">
+      <h1 className="headline" style={{ marginBottom: 20 }}>Admin</h1>
+
+      <div className="tabs" role="tablist" aria-label="What to add">
         {TABS.map(t => (
-          <button key={t} onClick={() => { setTab(t); setStatus(''); setError(''); }}
-                  style={{ ...styles.tab, ...(tab === t ? styles.tabActive : {}) }}>
+          <button key={t} type="button" role="tab" className="tab" aria-selected={tab === t}
+                  onClick={() => { setTab(t); setStatus(''); setError(''); }}>
             {t}
           </button>
         ))}
       </div>
 
-      <div style={styles.panel}>
-        {status && <div style={styles.success}>{status}</div>}
-        {error  && <div className="error-msg" style={{ marginBottom: 20 }}>{error}</div>}
+      <div className="admin-layout">
+        <div className="form" role="tabpanel" aria-label={tab}>
+          {status && <div className="ok-msg" role="status"><CircleCheck size={20} aria-hidden="true" /> {status}</div>}
+          {error && <ErrorMessage>{error}</ErrorMessage>}
 
-        {/* ── MOVIE ─────────────────────────────────────────────────── */}
-        {tab === 'Movies' && (
-          <form onSubmit={e => { e.preventDefault(); submit(() => movieApi.create({ ...movie, durationMinutes: +movie.durationMinutes })); }} style={styles.form}>
-            <h2 style={styles.formTitle}>Add New Movie</h2>
-            <Field label="Title" value={movie.title} onChange={v => setMovie({...movie, title:v})} required />
-            <Field label="Description" value={movie.description} onChange={v => setMovie({...movie, description:v})} textarea />
-            <div style={styles.row}>
-              <Field label="Duration (min)" value={movie.durationMinutes} onChange={v => setMovie({...movie, durationMinutes:v})} type="number" required />
-              <Field label="Language" value={movie.language} onChange={v => setMovie({...movie, language:v})} required />
-            </div>
-            <div style={styles.row}>
-              <Field label="Genre" value={movie.genre} onChange={v => setMovie({...movie, genre:v})} required />
-              <Field label="Release Date" value={movie.releaseDate} onChange={v => setMovie({...movie, releaseDate:v})} type="date" />
-            </div>
-            <Field label="Poster Image URL" value={movie.posterUrl} onChange={v => setMovie({...movie, posterUrl:v})} placeholder="https://image.tmdb.org/t/p/..." />
-            <SubmitBtn loading={loading} label="Create Movie" />
-          </form>
-        )}
+          {tab === 'Movies' && (
+            <form className="form" onSubmit={submit('Movie', () => addMovie(movie))}>
+              <h2 className="section-title">Add a movie</h2>
+              <Field label="Title" {...box(movie, setMovie, 'title')} required />
+              <Field label="Description" {...box(movie, setMovie, 'description')} textarea rows={3} />
+              <div className="form-row">
+                <Field label="Length in minutes" {...box(movie, setMovie, 'durationMinutes')} type="number" required />
+                <Field label="Language" {...box(movie, setMovie, 'language')} required />
+              </div>
+              <div className="form-row">
+                <Field label="Genre" {...box(movie, setMovie, 'genre')} required />
+                <Field label="Release date" {...box(movie, setMovie, 'releaseDate')} type="date" />
+              </div>
+              <Field label="Directors" hint="Names with a comma between them" {...box(movie, setMovie, 'directors')} />
+              <Field label="Cast" hint="Names with a comma between them, main actors first" {...box(movie, setMovie, 'cast')} />
+              <Field label="Poster link" hint="A tall picture, two wide by three high" {...box(movie, setMovie, 'posterUrl')} />
+              {button('Add movie')}
+            </form>
+          )}
 
-        {/* ── THEATRE ───────────────────────────────────────────────── */}
-        {tab === 'Theatres' && (
-          <form onSubmit={e => { e.preventDefault(); submit(() => theatreApi.create(theatre)); }} style={styles.form}>
-            <h2 style={styles.formTitle}>Add New Theatre</h2>
-            <Field label="Theatre Name" value={theatre.name} onChange={v => setTheatre({...theatre, name:v})} required />
-            <div style={styles.row}>
-              <Field label="City" value={theatre.city} onChange={v => setTheatre({...theatre, city:v})} required />
-              <Field label="Address" value={theatre.address} onChange={v => setTheatre({...theatre, address:v})} required />
-            </div>
-            <SubmitBtn loading={loading} label="Create Theatre" />
-          </form>
-        )}
+          {tab === 'Theatres' && (
+            <form className="form" onSubmit={submit('Theatre', () => theatreApi.create(theatre))}>
+              <h2 className="section-title">Add a theatre</h2>
+              <Field label="Theatre name" {...box(theatre, setTheatre, 'name')} required />
+              <div className="form-row">
+                <Field label="City" {...box(theatre, setTheatre, 'city')} required />
+                <Field label="Address" {...box(theatre, setTheatre, 'address')} required />
+              </div>
+              {button('Add theatre')}
+            </form>
+          )}
 
-        {/* ── SCREEN ────────────────────────────────────────────────── */}
-        {tab === 'Screens' && (
-          <form onSubmit={e => { e.preventDefault(); submit(() => screenApi.create({ ...screen, theatreId:+screen.theatreId, totalRows:+screen.totalRows, totalSeatsPerRow:+screen.totalSeatsPerRow })); }} style={styles.form}>
-            <h2 style={styles.formTitle}>Add Screen to Theatre</h2>
-            <p style={styles.hint}>Seats are auto-generated: Rows A-B = Recliner, middle = Premium, rest = Regular</p>
-            <div style={styles.row}>
-              <Field label="Theatre ID" value={screen.theatreId} onChange={v => setScreen({...screen, theatreId:v})} type="number" required />
-              <Field label="Screen Name" value={screen.name} onChange={v => setScreen({...screen, name:v})} required />
-            </div>
-            <div style={styles.row}>
-              <Field label="Total Rows" value={screen.totalRows} onChange={v => setScreen({...screen, totalRows:v})} type="number" required />
-              <Field label="Seats per Row" value={screen.totalSeatsPerRow} onChange={v => setScreen({...screen, totalSeatsPerRow:v})} type="number" required />
-            </div>
-            <SubmitBtn loading={loading} label="Create Screen + Auto-generate Seats" />
-          </form>
-        )}
+          {tab === 'Screens' && (
+            <form className="form" onSubmit={submit('Screen', () => screenApi.create({ ...screen, theatreId: +screen.theatreId, totalRows: +screen.totalRows, totalSeatsPerRow: +screen.totalSeatsPerRow }))}>
+              <h2 className="section-title">Add a screen</h2>
+              <p>The seats are made for you: rows A and B are Recliner, the rows from there to the middle Premium, and the rest Regular.</p>
+              <div className="form-row">
+                <Field label="Theatre ID" {...box(screen, setScreen, 'theatreId')} type="number" required />
+                <Field label="Screen name" {...box(screen, setScreen, 'name')} required />
+              </div>
+              <div className="form-row">
+                <Field label="Rows" {...box(screen, setScreen, 'totalRows')} type="number" required />
+                <Field label="Seats in each row" {...box(screen, setScreen, 'totalSeatsPerRow')} type="number" required />
+              </div>
+              {button('Add screen and seats')}
+            </form>
+          )}
 
-        {/* ── SHOW ──────────────────────────────────────────────────── */}
-        {tab === 'Shows' && (
-          <form onSubmit={e => { e.preventDefault(); submit(() => showApi.create({ ...show, movieId:+show.movieId, screenId:+show.screenId, basePrice:+show.basePrice })); }} style={styles.form}>
-            <h2 style={styles.formTitle}>Schedule a Show</h2>
-            <div style={styles.row}>
-              <Field label="Movie ID" value={show.movieId} onChange={v => setShow({...show, movieId:v})} type="number" required />
-              <Field label="Screen ID" value={show.screenId} onChange={v => setShow({...show, screenId:v})} type="number" required />
-            </div>
-            <div style={styles.row}>
-              <Field label="Start Time" value={show.showStartTime} onChange={v => setShow({...show, showStartTime:v})} type="datetime-local" required />
-              <Field label="End Time" value={show.showEndTime} onChange={v => setShow({...show, showEndTime:v})} type="datetime-local" required />
-            </div>
-            <Field label="Base Price (₹)" value={show.basePrice} onChange={v => setShow({...show, basePrice:v})} type="number" required />
-            <SubmitBtn loading={loading} label="Schedule Show" />
-          </form>
-        )}
-      </div>
-
-      {/* Quick API reference */}
-      <div style={styles.apiRef}>
-        <h3 style={{ marginBottom: 12, fontSize: 14, color: '#666' }}>Quick Setup Flow</h3>
-        <div style={styles.steps}>
-          {['1. Create a Movie','2. Create a Theatre','3. Create a Screen (auto-generates seats)','4. Schedule a Show','5. Users can now book tickets!'].map((s,i) => (
-            <div key={i} style={styles.step}>{s}</div>
-          ))}
+          {tab === 'Shows' && (
+            <form className="form" onSubmit={submit('Show', () => showApi.create({ ...show, movieId: +show.movieId, screenId: +show.screenId, basePrice: +show.basePrice }))}>
+              <h2 className="section-title">Add a show</h2>
+              <div className="form-row">
+                <Field label="Movie ID" {...box(show, setShow, 'movieId')} type="number" required />
+                <Field label="Screen ID" {...box(show, setShow, 'screenId')} type="number" required />
+              </div>
+              <div className="form-row">
+                <Field label="Starts at" {...box(show, setShow, 'showStartTime')} type="datetime-local" required />
+                <Field label="Ends at" {...box(show, setShow, 'showEndTime')} type="datetime-local" required />
+              </div>
+              <Field label="Regular seat price in ₹" hint="Premium seats cost 1.5 times this, Recliner seats twice" {...box(show, setShow, 'basePrice')} type="number" required />
+              {button('Add show')}
+            </form>
+          )}
         </div>
+
+        <aside>
+          <h2 className="title">Setting up something new</h2>
+          <ol className="steps">
+            <li>Add the movie.</li>
+            <li>Add the theatre.</li>
+            <li>Add a screen, using the theatre's ID.</li>
+            <li>Add a show, using the IDs of the movie and the screen. People can book it straight away.</li>
+          </ol>
+        </aside>
       </div>
     </div>
   );
 }
-
-function Field({ label, value, onChange, type='text', required=false, textarea=false, placeholder='' }) {
-  return (
-    <div className="form-group">
-      <label>{label}{required && <span style={{ color:'#cc0000' }}> *</span>}</label>
-      {textarea
-        ? <textarea className="input" value={value} onChange={e => onChange(e.target.value)} rows={3} style={{ resize:'vertical' }} placeholder={placeholder} />
-        : <input className="input" type={type} value={value} onChange={e => onChange(e.target.value)} required={required} placeholder={placeholder} />
-      }
-    </div>
-  );
-}
-
-function SubmitBtn({ loading, label }) {
-  return (
-    <button type="submit" className="btn btn-primary" style={{ marginTop: 8, alignSelf: 'flex-start', padding: '11px 28px' }} disabled={loading}>
-      {loading ? 'Saving...' : label}
-    </button>
-  );
-}
-
-const styles = {
-  tabs: { display:'flex', gap:4, marginBottom:24, borderBottom:'1px solid #2a2a2a', paddingBottom:0 },
-  tab: { padding:'10px 22px', background:'transparent', border:'none', color:'#888', cursor:'pointer', fontSize:14, fontWeight:600, borderBottom:'2px solid transparent', marginBottom:-1 },
-  tabActive: { color:'#cc0000', borderBottomColor:'#cc0000' },
-  panel: { background:'#1a1a1a', border:'1px solid #2a2a2a', borderRadius:10, padding:28, marginBottom:24 },
-  form: { display:'flex', flexDirection:'column', gap:16, maxWidth:600 },
-  formTitle: { fontSize:18, fontWeight:700, marginBottom:8 },
-  row: { display:'grid', gridTemplateColumns:'1fr 1fr', gap:16 },
-  success: { background:'rgba(34,197,94,0.12)', border:'1px solid rgba(34,197,94,0.3)', color:'#22c55e', padding:'10px 14px', borderRadius:6, fontSize:13, marginBottom:20 },
-  hint: { color:'#666', fontSize:12, marginTop:-8 },
-  apiRef: { background:'#111', border:'1px solid #2a2a2a', borderRadius:10, padding:20 },
-  steps: { display:'flex', flexDirection:'column', gap:8 },
-  step: { color:'#888', fontSize:13, padding:'6px 12px', background:'#1a1a1a', borderRadius:6, borderLeft:'3px solid #cc0000' },
-};

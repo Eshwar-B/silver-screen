@@ -41,6 +41,9 @@ public class KafkaTopicConfig {
     @Value("${spring.kafka.bootstrap-servers}")
     private String bootstrapServers;
 
+    @Value("${app.kafka.enabled:true}")
+    private boolean kafkaEnabled;
+
     // ── Topics ──────────────────────────────────────────────────────────────
 
     @Bean
@@ -101,6 +104,7 @@ public class KafkaTopicConfig {
         ConcurrentKafkaListenerContainerFactory<String, Object> factory =
                 new ConcurrentKafkaListenerContainerFactory<>();
         factory.setConsumerFactory(consumerFactory());
+        factory.setAutoStartup(kafkaEnabled);
         factory.getContainerProperties().setAckMode(ContainerProperties.AckMode.RECORD);
         return factory;
     }

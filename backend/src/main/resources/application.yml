@@ -24,6 +24,8 @@ spring:
     baseline-on-migrate: true
   kafka:
     bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+    admin:
+      auto-create: ${KAFKA_ENABLED:true}
     producer:
       key-serializer: org.apache.kafka.common.serialization.StringSerializer
       value-serializer: org.apache.kafka.common.serialization.StringSerializer
@@ -42,24 +44,44 @@ spring:
       connect-timeout: 2000ms
 
 server:
-  port: 8080
+  # Render tells the app which port to use through PORT
+  port: ${PORT:8080}
 
 management:
   endpoints:
     web:
       exposure:
-        include: health,info,prometheus
+        # Anyone can open these, so only the health check by default. Docker adds prometheus.
+        include: ${ACTUATOR_ENDPOINTS:health}
   endpoint:
     health:
-      show-details: always
+      show-details: never
+      probes:
+        enabled: true
+  health:
+    redis:
+      enabled: ${REDIS_ENABLED:true}
 
 logging:
   level:
     root: INFO
-    com.bookmyshow: DEBUG
-    org.hibernate.SQL: DEBUG
+    com.bookmyshow: ${LOG_LEVEL:DEBUG}
+    org.hibernate.SQL: ${LOG_LEVEL:DEBUG}
 
 app:
+  # Web addresses the website may be opened from, separated by commas
+  allowed-origins: ${ALLOWED_ORIGINS:http://localhost:3000,http://localhost:80,http://localhost:5173}
+  # Both are optional: without Kafka, events are handled inside the app; without Redis, nothing is cached
+  kafka:
+    enabled: ${KAFKA_ENABLED:true}
+  redis:
+    enabled: ${REDIS_ENABLED:true}
+  # Movie details, search by actor and booking history. Empty: the app runs without them.
+  mongodb:
+    uri: ${MONGODB_URI:}
+  # "true" on a demo site plans shows that are over again, so there is always something to book
+  demo:
+    renew-shows: ${DEMO_SHOWS:false}
   admin:
     email: ${ADMIN_EMAIL:}
     password: ${ADMIN_PASSWORD:}
@@ -78,3 +100,10 @@ resilience4j:
         sliding-window-size: 10
         failure-rate-threshold: 50
         wait-duration-in-open-state: 10s
+      # After two failed calls the app does without MongoDB for 30 seconds
+      mongodb:
+        sliding-window-size: 4
+        minimum-number-of-calls: 2
+        failure-rate-threshold: 50
+        wait-duration-in-open-state: 30s
+        permitted-number-of-calls-in-half-open-state: 1

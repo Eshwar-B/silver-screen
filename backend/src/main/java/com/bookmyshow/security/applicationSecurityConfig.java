@@ -1,6 +1,8 @@
 package com.bookmyshow.security;
 
 import jakarta.servlet.DispatcherType;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.actuate.autoconfigure.security.servlet.EndpointRequest;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
@@ -27,11 +29,14 @@ public class applicationSecurityConfig {
 
     private final jwtAuthenticationFilter jwtAuthenticationFilter;
     private final UserDetailsService userDetailsService;
+    private final List<String> allowedOrigins;
 
     public applicationSecurityConfig(jwtAuthenticationFilter jwtAuthenticationFilter,
-                                     UserDetailsService userDetailsService) {
+                                     UserDetailsService userDetailsService,
+                                     @Value("${app.allowed-origins}") List<String> allowedOrigins) {
         this.jwtAuthenticationFilter = jwtAuthenticationFilter;
         this.userDetailsService = userDetailsService;
+        this.allowedOrigins = allowedOrigins;
     }
 
     @Bean
@@ -55,8 +60,8 @@ public class applicationSecurityConfig {
                         // Admin-only write access
                         .requestMatchers(HttpMethod.POST, "/movies/**", "/theatres/**", "/shows/**",
                                 "/screens/**").hasRole("ADMIN")
-                        // Actuator/monitoring
-                        .requestMatchers("/actuator/**").permitAll()
+                        // Only the endpoints listed in management.endpoints.web.exposure.include
+                        .requestMatchers(EndpointRequest.toAnyEndpoint().excludingLinks()).permitAll()
                         // Everything else requires auth
                         .anyRequest().authenticated()
                 );
@@ -66,7 +71,7 @@ public class applicationSecurityConfig {
     @Bean
     public CorsConfigurationSource corsConfigurationSource() {
         CorsConfiguration config = new CorsConfiguration();
-        config.setAllowedOrigins(List.of("http://localhost:3000", "http://localhost:80", "http://localhost:5173"));
+        config.setAllowedOrigins(allowedOrigins);
         config.setAllowedMethods(List.of("GET", "POST", "PUT", "DELETE", "OPTIONS", "PATCH"));
         config.setAllowedHeaders(List.of("*"));
         config.setAllowCredentials(true);

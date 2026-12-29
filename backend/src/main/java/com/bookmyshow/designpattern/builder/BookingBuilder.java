@@ -70,7 +70,7 @@ public class BookingBuilder {
         booking.setBookingStatus(status);
         booking.setBookingReference(
                 bookingReference != null ? bookingReference
-                        : "BMS-" + UUID.randomUUID().toString().substring(0, 12).toUpperCase()
+                        : "SS-" + UUID.randomUUID().toString().substring(0, 12).toUpperCase()
         );
         booking.setBookedAt(LocalDateTime.now());
         return booking;

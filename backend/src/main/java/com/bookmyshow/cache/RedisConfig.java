@@ -1,7 +1,9 @@
 package com.bookmyshow.cache;
 
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.cache.CacheManager;
 import org.springframework.cache.annotation.EnableCaching;
+import org.springframework.cache.support.NoOpCacheManager;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.data.redis.cache.RedisCacheConfiguration;
@@ -57,7 +59,11 @@ public class RedisConfig {
 
     @Bean
     public CacheManager cacheManager(RedisConnectionFactory factory,
-                                      GenericJackson2JsonRedisSerializer jacksonSerializer) {
+                                      GenericJackson2JsonRedisSerializer jacksonSerializer,
+                                      @Value("${app.redis.enabled:true}") boolean redisEnabled) {
+        // Without Redis every request reads the database, so nothing can be out of date
+        if (!redisEnabled) return new NoOpCacheManager();
+
         RedisCacheConfiguration defaultConfig = RedisCacheConfiguration.defaultCacheConfig()
                 .entryTtl(Duration.ofMinutes(10))
                 .serializeKeysWith(RedisSerializationContext.SerializationPair

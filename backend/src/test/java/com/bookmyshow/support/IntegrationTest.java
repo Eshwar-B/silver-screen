@@ -2,19 +2,11 @@ package com.bookmyshow.support;
 
 import com.bookmyshow.dto.*;
 import com.bookmyshow.entity.*;
-import com.bookmyshow.kafka.BookingEventProducer;
-import com.bookmyshow.kafka.event.*;
 import com.bookmyshow.repository.*;
 import com.bookmyshow.service.*;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.context.TestConfiguration;
-import org.springframework.cache.CacheManager;
-import org.springframework.cache.support.NoOpCacheManager;
-import org.springframework.context.annotation.Bean;
-import org.springframework.context.annotation.Import;
-import org.springframework.context.annotation.Primary;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
@@ -28,26 +20,9 @@ import java.util.UUID;
 @SpringBootTest
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
-@Import(IntegrationTest.NoRedisOrKafka.class)
 public abstract class IntegrationTest {
 
     protected static final String PASSWORD = "correct-password";
-
-    @TestConfiguration
-    static class NoRedisOrKafka {
-        @Bean @Primary
-        CacheManager noOpCacheManager() { return new NoOpCacheManager(); }
-
-        @Bean @Primary
-        BookingEventProducer silentEventProducer() {
-            return new BookingEventProducer(null) {
-                @Override public void publishBookingCreated(BookingCreatedEvent event) { }
-                @Override public void publishPaymentCompleted(PaymentCompletedEvent event) { }
-                @Override public void publishNotification(NotificationEvent event) { }
-                @Override public void publishBookingCancelled(BookingCancelledEvent event) { }
-            };
-        }
-    }
 
     @Autowired protected MockMvc mvc;
     @Autowired protected PasswordEncoder passwordEncoder;

@@ -6,4 +6,5 @@ import java.time.LocalDateTime;
 import java.util.List;
 public interface showRepository extends JpaRepository<showEntity, Long> {
     List<showEntity> findByMovieIdAndShowStartTimeAfterAndStatus(Long movieId, LocalDateTime after, showStatusEnum status);
+    List<showEntity> findByStatusAndShowEndTimeBefore(showStatusEnum status, LocalDateTime time);
 }

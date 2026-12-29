@@ -11,6 +11,9 @@ public class movieResponseDto {
     public void setBannerUrl(String bannerUrl){this.bannerUrl=bannerUrl;}
     public String getThumbnailUrl(){return thumbnailUrl;}
     public void setThumbnailUrl(String thumbnailUrl){this.thumbnailUrl=thumbnailUrl;} private movieStatusEnum status; private Boolean active;
+    /** Only filled for a single movie, and null when MongoDB is off or has nothing */
+    private MovieDetails details;
+    public MovieDetails getDetails(){return details;} public void setDetails(MovieDetails d){this.details=d;}
     public Long getId(){return id;} public void setId(Long id){this.id=id;}
     public String getTitle(){return title;} public void setTitle(String t){this.title=t;}
     public String getDescription(){return description;} public void setDescription(String d){this.description=d;}

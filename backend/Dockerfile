@@ -14,6 +14,9 @@ COPY src ./src
 # Skip tests at build time; tests run via CI or mvn test separately
 RUN mvn clean package -DskipTests -B
 
+# Unpacked, the app starts with about a third less work than from one large file
+RUN cp target/*.jar app.jar && java -Djarmode=tools -jar app.jar extract --destination unpacked
+
 # =========================
 # Stage 2: Run Application
 # =========================
@@ -24,16 +27,13 @@ WORKDIR /app
 # curl is needed for the Docker healthcheck
 RUN apk add --no-cache curl
 
-COPY --from=builder /app/target/*.jar app.jar
+COPY --from=builder /app/unpacked/lib lib
+COPY --from=builder /app/unpacked/app.jar app.jar
 
 EXPOSE 8080
 
-# UseContainerSupport: respects cgroup memory limits
-# MaxRAMPercentage: uses up to 75% of the container's RAM for heap
-ENTRYPOINT ["java", \
-  "-XX:+UseContainerSupport", \
-  "-XX:MaxRAMPercentage=75.0", \
-  "-Xms256m", \
-  "-Xmx512m", \
-  "-Djava.security.egd=file:/dev/./urandom", \
-  "-jar", "app.jar"]
+# Sized for a server with 512 MB: Java needs about 150 MB on top of -Xmx.
+# On a larger server, set JAVA_TOOL_OPTIONS there to replace these values.
+ENV JAVA_TOOL_OPTIONS="-Xmx208m -Xss512k -XX:+UseSerialGC -XX:TieredStopAtLevel=1 -Duser.timezone=Asia/Kolkata"
+
+ENTRYPOINT ["java", "-jar", "app.jar"]
