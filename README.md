@@ -83,13 +83,13 @@ The tests start their own databases, and for one test their own Kafka. [GitHub A
 
 ### Load test
 
-`node load-test/run.mjs http://localhost:3001` measured this on 29 December 2026, twice with nearly the same result:
+`node load-test/run.mjs http://localhost:3001` measured this on 29 December 2026:
 
 | 100 users at once | Result |
 |---|---|
 | Browse for 10 seconds without pauses | 690 requests per second, 95% under 0.19 s (movies, shows) and 0.23 s (seat map), no errors |
 | Book the same seat | 1 got it, 99 were told it is taken |
-| Each book and pay for another seat | 100 of 100 worked, all within 1.1 s |
+| Each book and pay for another seat | 100 of 100 worked, all within 0.9 s |
 
 Backend, database and test ran on one laptop (Ryzen 5 5600H), without Redis and Kafka, and with the backend limited to 208 MB of Java memory as on Render. Render's free server is much slower, and was not measured.
 
