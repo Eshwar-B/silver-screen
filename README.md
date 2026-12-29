@@ -175,7 +175,7 @@ The website runs on Vercel, the backend on Render, and the database on TiDB Clou
 | Where | What to set |
 |---|---|
 | TiDB Cloud | Run `hosting/copy-to-tidb.ps1` once. It copies the demo movies, theatres and shows, but no users or bookings. |
-| MongoDB Atlas | Optional. Create a free cluster and a database user, and allow access from anywhere. |
+| MongoDB Atlas | Optional. Create a free cluster and a database user, and allow the addresses listed in Render under Connect > Outbound. |
 | Render | New > Blueprint > this repository. It reads `render.yaml` and asks for the private values. |
 | Vercel | Root directory `frontend`, and `VITE_API_URL` = the Render address, without a `/` at the end. |
 

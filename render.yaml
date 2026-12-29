@@ -19,6 +19,9 @@ services:
       # Plans the demo shows again when they are over
       - key: DEMO_SHOWS
         value: "true"
+      # Cloudflare, in front of Render, writes the visitor's address here. It limits login tries.
+      - key: CLIENT_IP_HEADER
+        value: CF-Connecting-IP
       # Render creates this key by itself
       - key: JWT_SECRET
         generateValue: true

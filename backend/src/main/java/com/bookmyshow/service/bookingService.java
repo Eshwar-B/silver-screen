@@ -42,6 +42,7 @@ public class bookingService {
 
     private static final Logger log = LoggerFactory.getLogger(bookingService.class);
     private static final int SEAT_LOCK_MINUTES = 10;
+    private static final int MAX_SEATS = 10;
 
     private final bookingRepository bookingRepository;
     private final bookingSeatRepository bookingSeatRepository;
@@ -83,6 +84,17 @@ public class bookingService {
 
         userEntity user = userRepository.findByEmail(userEmail)
                 .orElseThrow(() -> new UsernameNotFoundException("User not found: " + userEmail));
+
+        // Otherwise one person could hold a whole theatre, with one booking or with many
+        if (request.getSeatIds().size() > MAX_SEATS) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "You can book up to " + MAX_SEATS + " seats at a time");
+        }
+        long unpaid = bookingSeatRepository.countUnpaidSeats(user.getId(), LocalDateTime.now().minusMinutes(SEAT_LOCK_MINUTES));
+        if (unpaid + request.getSeatIds().size() > MAX_SEATS) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "You already hold " + unpaid
+                    + (unpaid == 1 ? " seat that is" : " seats that are") + " not paid for, and " + MAX_SEATS
+                    + " is the most. Cancel that booking under My bookings, or wait " + SEAT_LOCK_MINUTES + " minutes.");
+        }
 
         showEntity show = showRepository.findById(request.getShowId())
                 .orElseThrow(() -> new ResourceNotFoundException("Show not found: " + request.getShowId()));

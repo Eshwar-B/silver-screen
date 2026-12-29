@@ -28,7 +28,7 @@ export default function RegisterPage() {
           {error && <ErrorMessage>{error}</ErrorMessage>}
           <Field label="Full name" autoComplete="name" value={form.name} onChange={set('name')} required />
           <Field label="Email" type="email" autoComplete="email" value={form.email} onChange={set('email')} required />
-          <Field label="Password" hint="At least 6 characters. This is a demo, so use a password you use nowhere else." type="password" autoComplete="new-password" minLength={6}
+          <Field label="Password" hint="At least 8 characters. This is a demo, so use a password you use nowhere else." type="password" autoComplete="new-password" minLength={8}
                  value={form.password} onChange={set('password')} required />
           <button type="submit" className="btn btn-primary btn-lg" disabled={loading}>{loading ? 'Creating your account…' : 'Create account'}</button>
         </form>

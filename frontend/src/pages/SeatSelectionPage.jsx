@@ -7,6 +7,8 @@ import { toggleSeat, clearSelectedSeats, clearCurrent, initiateBooking } from '.
 import { screenApi } from '../services/api';
 import { count, formatDate, formatMoney, formatTime, seatNames } from '../utils/helpers';
 
+const MAX_SEATS = 10; // the same limit as the server's
+
 // The same price rule as the server's
 const SEAT_TYPES = {
   REGULAR:  { label: 'Regular', multiplier: 1 },
@@ -57,6 +59,7 @@ export default function SeatSelectionPage() {
   const priceOf = (seat) => (show?.basePrice || 0) * typeOf(seat).multiplier;
   const chosen = selectedSeats.map(id => seats.find(s => s.seatId === id)).filter(Boolean);
   const total = chosen.reduce((sum, seat) => sum + priceOf(seat), 0);
+  const isFull = selectedSeats.length >= MAX_SEATS;
   const longestRow = Math.max(1, ...rows.map(([, rowSeats]) => rowSeats.length));
 
   if (!show) return (
@@ -116,7 +119,7 @@ export default function SeatSelectionPage() {
                       {rowSeats.map((seat, idx) => (
                         <React.Fragment key={seat.seatId}>
                           {idx === Math.floor(rowSeats.length / 2) && <div className="seat-aisle" />}
-                          <Seat seat={seat} price={priceOf(seat)} selected={selectedSeats.includes(seat.seatId)}
+                          <Seat seat={seat} price={priceOf(seat)} selected={selectedSeats.includes(seat.seatId)} isFull={isFull}
                                 onToggle={() => dispatch(toggleSeat(seat.seatId))} />
                         </React.Fragment>
                       ))}
@@ -133,7 +136,7 @@ export default function SeatSelectionPage() {
       <div className="pay-bar">
         <div className="pay-bar-seats" role="status">
           {chosen.length > 0
-            ? <><div className="price">{formatMoney(total)}</div>{count(chosen.length, 'seat')}, {seatNames(chosen)}</>
+            ? <><div className="price">{formatMoney(total)}</div>{count(chosen.length, 'seat')}, {seatNames(chosen)}{isFull && '. This is the most for one booking.'}</>
             : 'Tap the seats you want'}
         </div>
         <button type="button" className="btn btn-primary btn-lg" onClick={handleBook} disabled={chosen.length === 0 || loading}>
@@ -145,13 +148,14 @@ export default function SeatSelectionPage() {
   );
 }
 
-function Seat({ seat, price, selected, onToggle }) {
+function Seat({ seat, price, selected, isFull, onToggle }) {
   const look = SEAT_LOOKS[selected ? 'SELECTED' : seat.status] || SEAT_LOOKS.AVAILABLE;
   const free = seat.status === 'AVAILABLE';
   const name = `Seat ${seat.seatRow}${seat.seatNumber}, ${free ? formatMoney(price) : look.label.toLowerCase()}`;
   if (!free) return <span className={`seat ${look.className}`} role="img" aria-label={name} title={name}>{seat.status === 'LOCKED' && seat.seatNumber}</span>;
   return (
-    <button type="button" className={`seat ${look.className}`} aria-pressed={selected} aria-label={name} title={name} onClick={onToggle}>
+    <button type="button" className={`seat ${look.className}`} aria-pressed={selected} aria-label={name} title={name}
+            disabled={isFull && !selected} onClick={onToggle}>
       {seat.seatNumber}
     </button>
   );

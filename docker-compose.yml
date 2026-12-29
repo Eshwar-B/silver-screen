@@ -96,6 +96,8 @@ services:
       MONGODB_URI: ${MONGODB_URI:-}
       DEMO_SHOWS: ${DEMO_SHOWS:-true}
       ACTUATOR_ENDPOINTS: health,prometheus
+      # Written by nginx.conf
+      CLIENT_IP_HEADER: X-Real-IP
       ADMIN_EMAIL: ${ADMIN_EMAIL:-}
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
     ports:

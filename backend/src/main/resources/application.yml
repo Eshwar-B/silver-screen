@@ -71,6 +71,9 @@ logging:
 app:
   # Web addresses the website may be opened from, separated by commas
   allowed-origins: ${ALLOWED_ORIGINS:http://localhost:3000,http://localhost:80,http://localhost:5173}
+  # Behind a proxy: the header in which it sends the visitor's address, used to limit login tries.
+  # Name only a header that visitors cannot set themselves. Empty: no proxy.
+  client-ip-header: ${CLIENT_IP_HEADER:}
   # Both are optional: without Kafka, events are handled inside the app; without Redis, nothing is cached
   kafka:
     enabled: ${KAFKA_ENABLED:true}
