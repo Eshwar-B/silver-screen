@@ -52,6 +52,8 @@ public class applicationSecurityConfig {
                 .authorizeHttpRequests(auth -> auth
                         // Let error responses through, or a 403 would be replaced by a 401
                         .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
+                        // The API documentation; calling what it describes still needs a login
+                        .requestMatchers(HttpMethod.GET, "/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html").permitAll()
                         // Public auth endpoints
                         .requestMatchers("/auth/**").permitAll()
                         // Public read access

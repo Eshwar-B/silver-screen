@@ -8,6 +8,8 @@ services:
     plan: free
     region: singapore
     healthCheckPath: /actuator/health/liveness
+    # A push to main goes live only after the tests on GitHub have passed
+    autoDeployTrigger: checksPass
     envVars:
       # The free plan has no room for these; the app works without them
       - key: KAFKA_ENABLED

@@ -1,0 +1,152 @@
+name: Tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+# A newer push makes the older run pointless
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    name: Backend tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 17
+          cache: maven
+      - run: sh ./mvnw -B -ntp package
+      - uses: actions/upload-artifact@v7
+        with:
+          name: backend
+          path: backend/target/*.jar
+          retention-days: 3
+      - if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: backend-test-reports
+          path: backend/target/surefire-reports
+
+  website:
+    name: Website tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+      # Known security holes in packages that visitors get
+      - run: npm audit --omit=dev --audit-level=high
+
+  browser:
+    name: Whole site in a browser
+    needs: [backend, website]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_ROOT_PASSWORD: only-for-this-run
+          MYSQL_DATABASE: bookmyshow
+        ports: ["3306:3306"]
+        options: >-
+          --health-cmd "mysqladmin ping -h 127.0.0.1 -ponly-for-this-run"
+          --health-interval 5s --health-timeout 5s --health-retries 20
+    env:
+      DB_URL: jdbc:mysql://127.0.0.1:3306/bookmyshow?useSSL=false&allowPublicKeyRetrieval=true&connectionTimeZone=LOCAL
+      DB_USERNAME: root
+      DB_PASSWORD: only-for-this-run
+      KAFKA_ENABLED: "false"
+      REDIS_ENABLED: "false"
+      DEMO_SHOWS: "true"
+      LOG_LEVEL: INFO
+      PORT: "3001"
+      SERVER_SERVLET_CONTEXT_PATH: /api
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - uses: actions/download-artifact@v8
+        with:
+          name: backend
+          path: backend
+      - name: Start the backend
+        run: |
+          export JWT_SECRET="$(openssl rand -base64 48)"
+          java -Duser.timezone=Asia/Kolkata -jar backend/*.jar > backend.log 2>&1 &
+          for i in $(seq 60); do
+            curl -fs http://localhost:3001/api/actuator/health/liveness && exit 0
+            sleep 2
+          done
+          tail -50 backend.log
+          exit 1
+      - name: Start the finished website
+        working-directory: frontend
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+          npm run build
+          npm run preview > ../website.log 2>&1 &
+          curl -fs --retry 20 --retry-delay 1 --retry-connrefused -o /dev/null http://localhost:3000
+      - name: Book, pay and cancel like a visitor
+        working-directory: frontend
+        run: npm run test:browser
+      - if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: browser-test
+          path: |
+            backend.log
+            website.log
+            frontend/playwright-report
+            frontend/test-results
+
+  # Off until the repository has the variable VERCEL_PROJECT_ID, the variable VERCEL_ORG_ID
+  # and the secret VERCEL_TOKEN. The backend needs nothing here: Render waits for these tests itself.
+  publish-website:
+    name: Publish the website
+    needs: [browser]
+    if: github.event_name == 'push' && vars.VERCEL_PROJECT_ID != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      VERCEL_ORG_ID: ${{ vars.VERCEL_ORG_ID }}
+      VERCEL_PROJECT_ID: ${{ vars.VERCEL_PROJECT_ID }}
+      VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - run: npx --yes vercel@latest deploy --prod --yes --token "$VERCEL_TOKEN"
+        working-directory: frontend

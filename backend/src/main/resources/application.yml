@@ -53,6 +53,15 @@ server:
   # Render tells the app which port to use through PORT
   port: ${PORT:8080}
 
+# The description of the API, at /swagger-ui.html
+springdoc:
+  api-docs:
+    enabled: ${API_DOCS:true}
+  swagger-ui:
+    enabled: ${API_DOCS:true}
+    operations-sorter: alpha
+    tags-sorter: alpha
+
 management:
   endpoints:
     web:
