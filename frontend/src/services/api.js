@@ -41,6 +41,11 @@ export const authApi = {
   login: (data) => api.post('/auth/login', data),
 };
 
+// ── Users ─────────────────────────────────────────────────────────────────────
+export const userApi = {
+  getProfile: () => api.get('/users/me'),
+};
+
 // ── Movies ────────────────────────────────────────────────────────────────────
 export const movieApi = {
   getAll: () => api.get('/movies'),

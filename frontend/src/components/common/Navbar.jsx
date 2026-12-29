@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { useSelector, useDispatch } from 'react-redux';
 import { logout } from '../../store/slices/authSlice';
+import AccountMenu from './AccountMenu';
 
 export default function Navbar() {
   const { token, user } = useSelector(s => s.auth);
@@ -55,9 +56,7 @@ export default function Navbar() {
           )}
           {token ? (
             <>
-              <div style={styles.userAvatar} title={user?.email}>
-                {user?.email?.charAt(0).toUpperCase() || 'U'}
-              </div>
+              <AccountMenu user={user} />
               <button onClick={handleLogout} className="btn btn-outline btn-sm">Logout</button>
             </>
           ) : (
@@ -122,14 +121,8 @@ const styles = {
     textDecoration: 'none', paddingBottom: 4,
   },
   auth: { 
-    display: 'flex', alignItems: 'center', gap: 10, flexShrink: 0,
+    display: 'flex', alignItems: 'center', gap: 10, flexShrink: 0, position: 'relative',
     '@media (max-width: 768px)': { display: 'none' } 
-  },
-  userAvatar: {
-    width: 34, height: 34, borderRadius: '50%',
-    background: 'linear-gradient(135deg, var(--bms-red), #ff6b6b)',
-    color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center',
-    fontSize: 14, fontWeight: 700,
   },
   hamburger: {
     display: 'none', flexDirection: 'column', gap: 4,
