@@ -2,7 +2,7 @@
 -- BookMyShow Demo Seed Data — Hyderabad, Telangana, India
 -- ============================================================
 -- Run this command from the project root:
---   docker exec -i bookmyshow-mysql mysql -uroot -peshwar bookmyshow < backend/seed-data.sql
+--   docker exec -i bookmyshow-mysql mysql -uroot -p bookmyshow < backend/seed-data.sql
 -- ============================================================
 
 -- ── MOVIES (10) ──────────────────────────────────────────────────────────────

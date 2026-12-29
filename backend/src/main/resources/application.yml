@@ -9,7 +9,8 @@ spring:
     # was read as 15:30 when the server itself runs on Indian time.
     url: ${DB_URL:jdbc:mysql://127.0.0.1:3306/bookmyshow?createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true&connectionTimeZone=LOCAL}
     username: ${DB_USERNAME:root}
-    password: ${DB_PASSWORD:eshwar}
+    # From .env, with no default on purpose: RequiredSettings stops the app without it
+    password: ${DB_PASSWORD:}
     driver-class-name: com.mysql.cj.jdbc.Driver
   jpa:
     hibernate:
@@ -65,8 +66,8 @@ app:
 
 security:
   jwt:
-    # Base64-encoded key. Move to env var / secret manager in production.
-    secret: ${JWT_SECRET:Ym9va215c2hvdy1zZWNyZXQta2V5LWJvb2tteXNob3ctc2VjcmV0LWtleQ==}
+    # Base64-encoded key from .env, with no default on purpose
+    secret: ${JWT_SECRET:}
     expiration-ms: ${JWT_EXPIRATION_MS:86400000}
 
 # Resilience4j circuit breaker defaults

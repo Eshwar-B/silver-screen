@@ -6,11 +6,13 @@ A complete ticket booking system built with Java 17, Spring Boot 3, React, Kafka
 
 ## 🚀 ONE COMMAND TO RUN EVERYTHING
 
+First time only: copy `.env.example` to `.env` and fill it in. The comments in the file say how to create each value. Git ignores `.env`, and nothing starts without it.
+
 ```bash
 docker compose up --build
 ```
 
-That's it. All services start automatically in the correct order.
+All services start automatically in the correct order.
 
 ---
 
@@ -22,7 +24,7 @@ That's it. All services start automatically in the correct order.
 | Backend API   | http://localhost:8080            | JWT protected        |
 | Grafana       | http://localhost:3001            | admin / admin123     |
 | Prometheus    | http://localhost:9090            | —                    |
-| MySQL         | localhost:3306                   | bmsuser / bmspass    |
+| MySQL         | localhost:3307                   | root / `MYSQL_ROOT_PASSWORD` in `.env` |
 | Redis         | localhost:6379                   | —                    |
 | Kafka         | localhost:9092                   | —                    |
 
@@ -181,7 +183,8 @@ docker compose logs -f backend
 # Restart just the backend (after code changes)
 docker compose up --build backend
 
-# Reset everything (clean DB)
+# Reset everything (clean DB). Also needed after changing MYSQL_ROOT_PASSWORD,
+# because MySQL only reads it when it creates the database.
 docker compose down -v && docker compose up --build
 
 # Check backend health
