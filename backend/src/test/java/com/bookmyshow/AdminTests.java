@@ -21,12 +21,14 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.concurrent.Callable;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CyclicBarrier;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -47,6 +49,7 @@ class AdminTests extends IntegrationTest {
     @Autowired private RefundService refunds;
     @Autowired private SalesReportService sales;
     @Autowired private ObjectMapper json;
+    @Autowired private TransactionTemplate transaction;
 
     private showEntity show;
     private Long seat;
@@ -147,6 +150,17 @@ class AdminTests extends IntegrationTest {
         assertThat(showService.getUpcomingByMovie(show.getMovie().getId())).isEmpty();
         assertThatThrownBy(() -> book(bob, show.getId(), seat)).hasMessageContaining("no longer be booked");
         asAdmin("DELETE", "/shows/" + show.getId(), null).andExpect(status().isConflict());
+    }
+
+    @Test
+    void aBookingThatSawTheShowOpenJustBeforeItWasCancelledIsRefused() {
+        String late = newUserFast();
+        assertThatThrownBy(() -> transaction.executeWithoutResult(tx -> {
+            assertThat(shows.findById(show.getId()).orElseThrow().getStatus()).isEqualTo(showStatusEnum.SCHEDULED);
+            CompletableFuture.runAsync(() -> bookingService.cancelShow(show.getId())).join();
+            book(late, show.getId(), seat);
+        })).hasMessageContaining("no longer be booked");
+        assertThat(seatRow(show, seat).getStatus()).isEqualTo(seatInventoryStatusEnum.AVAILABLE);
     }
 
     /** Six people book and pay while the admin cancels: nobody may be left with a seat or without their money. */

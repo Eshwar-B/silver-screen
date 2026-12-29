@@ -111,7 +111,7 @@ public class bookingService {
                 .orElseThrow(() -> new ResourceNotFoundException("Show not found: " + request.getShowId()));
 
         if (show.getStatus() != showStatusEnum.SCHEDULED) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "This show can no longer be booked");
+            throw showClosed();
         }
         if (!show.getShowStartTime().isAfter(IndiaTime.now())) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "This show has already started");
@@ -156,6 +156,10 @@ public class bookingService {
             BigDecimal seatPrice = calculateSeatPrice(show.getBasePrice(), seat.getSeatType());
             totalAmount = totalAmount.add(seatPrice);
         }
+
+        // Asked again, now that the seats are read: the show may have been cancelled since the first look.
+        // If it is cancelled after this, the seats get a new version and this booking starts again.
+        if (showRepository.findStatus(show.getId()) != showStatusEnum.SCHEDULED) throw showClosed();
 
         // BUILDER PATTERN: Construct booking aggregate
         bookingEntity booking = BookingBuilder.newBooking()
@@ -242,6 +246,10 @@ public class bookingService {
         showEntity show = booking.getShow();
         List<seatEntity> seats = bookingSeats.stream().map(bookingSeatEntity::getSeat).toList();
         return toDto(booking, show, seats);
+    }
+
+    private static ResponseStatusException showClosed() {
+        return new ResponseStatusException(HttpStatus.CONFLICT, "This show can no longer be booked");
     }
 
     /**

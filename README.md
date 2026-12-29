@@ -75,7 +75,7 @@ docker compose up --build
 
 | What | How | Needs |
 |---|---|---|
-| 121 backend tests | `cd backend` and `mvnw.cmd package` (`./mvnw package` on Mac and Linux) | Java 17 or newer |
+| 122 backend tests | `cd backend` and `mvnw.cmd package` (`./mvnw package` on Mac and Linux) | Java 17 or newer |
 | 21 website tests | `cd frontend`, `npm ci` and `npm test` | Node 22 (20.19 also works) |
 | The whole site in Chrome: sign up, hold a seat, pay, download the ticket, cancel | `npm run test:browser` | the running site |
 

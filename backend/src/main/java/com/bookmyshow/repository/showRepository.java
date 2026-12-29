@@ -2,10 +2,14 @@ package com.bookmyshow.repository;
 import com.bookmyshow.entity.showEntity;
 import com.bookmyshow.entity.showStatusEnum;
 import org.springframework.data.jpa.repository.EntityGraph;
+import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.jpa.repository.JpaRepository;
 import java.time.LocalDateTime;
 import java.util.List;
 public interface showRepository extends JpaRepository<showEntity, Long> {
+    /** Asks the database again instead of using the copy that this transaction already read. */
+    @Query("select s.status from showEntity s where s.id = :id")
+    showStatusEnum findStatus(Long id);
     @EntityGraph(attributePaths = {"movie", "screen.theatre"})
     List<showEntity> findByMovieIdAndShowStartTimeAfterAndStatusOrderByShowStartTime(Long movieId, LocalDateTime after, showStatusEnum status);
     @EntityGraph(attributePaths = {"movie", "screen.theatre"})
