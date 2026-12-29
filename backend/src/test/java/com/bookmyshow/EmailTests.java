@@ -69,9 +69,11 @@ class EmailTests extends IntegrationTest {
     private String email;
 
     @BeforeEach
-    void setUp() {
-        ARRIVED.clear();
+    void setUp() throws InterruptedException {
         ANSWERS.clear();
+        // Emails of the test before may still be on their way. They arrive in order, so this one comes after them.
+        mailer.send("last@example.com", "last", "text");
+        while (!next().subject().equals("last")) { /* left over */ }
         limiter.forget("forgot 127.0.0.1");
         email = newUser();
     }
