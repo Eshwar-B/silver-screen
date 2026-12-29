@@ -1,7 +1,7 @@
 import React, { useEffect, useState, useMemo } from 'react';
 import { useParams, useLocation, useNavigate } from 'react-router-dom';
 import { useDispatch, useSelector } from 'react-redux';
-import { toggleSeat, clearSelectedSeats, initiateBooking } from '../store/slices/bookingSlice';
+import { toggleSeat, clearSelectedSeats, clearCurrent, initiateBooking } from '../store/slices/bookingSlice';
 import { screenApi } from '../services/api';
 
 const SEAT_STATUS_STYLES = {
@@ -21,7 +21,7 @@ export default function SeatSelectionPage() {
   const location = useLocation();
   const navigate = useNavigate();
   const dispatch = useDispatch();
-  const { selectedSeats, loading, error, current } = useSelector(s => s.booking);
+  const { selectedSeats, loading, error } = useSelector(s => s.booking);
   const { show, movie } = location.state || {};
 
   const [seats, setSeats] = useState([]);
@@ -29,6 +29,7 @@ export default function SeatSelectionPage() {
 
   useEffect(() => {
     dispatch(clearSelectedSeats());
+    dispatch(clearCurrent()); // forget the previous booking and its ticket
     if (show?.screenId) {
       screenApi.getSeatAvailability(show.screenId, showId)
         .then(r => setSeats(r.data))
@@ -36,10 +37,6 @@ export default function SeatSelectionPage() {
         .finally(() => setSeatsLoading(false));
     }
   }, [showId, show, dispatch]);
-
-  useEffect(() => {
-    if (current) navigate('/booking/confirm', { state: { booking: current, show, movie } });
-  }, [current, navigate, show, movie]);
 
   // Group seats by row
   const rows = useMemo(() => {
@@ -66,9 +63,12 @@ export default function SeatSelectionPage() {
 
   if (!show) return <div className="page-container"><p style={{ color: '#888' }}>No show selected.</p></div>;
 
-  const handleBook = () => {
+  const handleBook = async () => {
     if (selectedSeats.length === 0) return;
-    dispatch(initiateBooking({ showId: parseInt(showId), seatIds: selectedSeats }));
+    const result = await dispatch(initiateBooking({ showId: parseInt(showId), seatIds: selectedSeats }));
+    if (initiateBooking.fulfilled.match(result)) {
+      navigate('/booking/confirm', { state: { booking: result.payload, show, movie } });
+    }
   };
 
   const canClick = (seat) => seat.status === 'AVAILABLE';

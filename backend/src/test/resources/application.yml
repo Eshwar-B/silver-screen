@@ -1,3 +1,5 @@
+# Tests run on an in-memory database built from the entities, so they need no
+# MySQL, Redis or Kafka. The Flyway migrations are MySQL-only, so they are off here.
 spring:
   datasource:
     url: jdbc:h2:mem:testdb;MODE=MySQL;DB_CLOSE_DELAY=-1
@@ -6,21 +8,17 @@ spring:
     driver-class-name: org.h2.Driver
   jpa:
     hibernate:
-      ddl-auto: validate
+      ddl-auto: create-drop
+    open-in-view: false
   flyway:
-    enabled: true
+    enabled: false
   kafka:
     bootstrap-servers: localhost:9092
-  data:
-    redis:
-      host: localhost
-      port: 6379
   autoconfigure:
     exclude:
       - org.springframework.boot.autoconfigure.kafka.KafkaAutoConfiguration
-      - org.springframework.boot.autoconfigure.data.redis.RedisAutoConfiguration
-      - org.springframework.boot.autoconfigure.cache.CacheAutoConfiguration
 security:
   jwt:
-    secret: Ym9va215c2hvdy1zZWNyZXQta2V5LWJvb2tteXNob3ctc2VjcmV0LWtleQ==
+    # Used by tests only
+    secret: dGVzdC1vbmx5LXNlY3JldC10ZXN0LW9ubHktc2VjcmV0LXRlc3Qtb25seQ==
     expiration-ms: 86400000

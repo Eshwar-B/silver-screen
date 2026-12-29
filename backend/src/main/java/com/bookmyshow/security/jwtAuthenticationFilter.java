@@ -1,4 +1,5 @@
 package com.bookmyshow.security;
+import io.jsonwebtoken.JwtException;
 import jakarta.servlet.*;
 import jakarta.servlet.http.*;
 import org.springframework.http.HttpHeaders;
@@ -20,18 +21,21 @@ public class jwtAuthenticationFilter extends OncePerRequestFilter {
             throws ServletException, IOException {
         String auth=req.getHeader(HttpHeaders.AUTHORIZATION);
         if(auth==null||!auth.startsWith("Bearer ")){chain.doFilter(req,res);return;}
-        String token=auth.substring(7), username=jwtService.extractUsername(token);
-        if(username!=null&&SecurityContextHolder.getContext().getAuthentication()==null){
-            try {
+        String token=auth.substring(7);
+        try {
+            String username=jwtService.extractUsername(token);
+            if(username!=null&&SecurityContextHolder.getContext().getAuthentication()==null){
                 UserDetails ud=userDetailsService.loadUserByUsername(username);
                 if(jwtService.isTokenValid(token,ud)){
                     UsernamePasswordAuthenticationToken authToken=new UsernamePasswordAuthenticationToken(ud,null,ud.getAuthorities());
                     authToken.setDetails(new WebAuthenticationDetailsSource().buildDetails(req));
                     SecurityContextHolder.getContext().setAuthentication(authToken);
                 }
-            } catch(UsernameNotFoundException e) {
-                // Token references a user that no longer exists — treat as unauthenticated
             }
+        } catch(JwtException|IllegalArgumentException|UsernameNotFoundException e) {
+            // Expired or broken token, or a user that no longer exists — treat as not logged in,
+            // so public pages and login still work and protected pages return 401
+            logger.debug("Ignoring unusable login token: "+e.getMessage());
         }
         chain.doFilter(req,res);
     }

@@ -2,12 +2,12 @@ package com.bookmyshow.service;
 import com.bookmyshow.dto.*;
 import com.bookmyshow.entity.*;
 import com.bookmyshow.repository.*;
+import com.bookmyshow.util.IndiaTime;
 import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.http.HttpStatus;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
-import java.time.LocalDateTime;
 import java.util.List;
 @Service
 @Transactional
@@ -15,8 +15,12 @@ public class showService {
     private final showRepository showRepository;
     private final movieRepository movieRepository;
     private final screenRepository screenRepository;
-    public showService(showRepository sr, movieRepository mr, screenRepository sc){
+    private final seatRepository seatRepository;
+    private final showSeatInventoryRepository inventoryRepository;
+    public showService(showRepository sr, movieRepository mr, screenRepository sc,
+                       seatRepository se, showSeatInventoryRepository ir){
         this.showRepository=sr; this.movieRepository=mr; this.screenRepository=sc;
+        this.seatRepository=se; this.inventoryRepository=ir;
     }
     @CacheEvict(value="shows",allEntries=true)
     public showResponseDto create(showCreateRequestDto req){
@@ -31,10 +35,21 @@ public class showService {
         show.setShowStartTime(req.getShowStartTime()); show.setShowEndTime(req.getShowEndTime());
         show.setBasePrice(req.getBasePrice());
         show.setStatus(req.getStatus()!=null?req.getStatus():showStatusEnum.SCHEDULED);
-        return toDto(showRepository.save(show));
+        showEntity saved=showRepository.save(show);
+        createSeatInventory(saved);
+        return toDto(saved);
+    }
+    /** Booking locks these rows, so a show without them cannot be booked. */
+    private void createSeatInventory(showEntity show){
+        inventoryRepository.saveAll(seatRepository.findByScreenIdAndActiveTrue(show.getScreen().getId())
+                .stream().map(seat->{
+                    showSeatInventoryEntity row=new showSeatInventoryEntity();
+                    row.setSeat(seat); row.setShow(show);
+                    return row;
+                }).toList());
     }
     public List<showResponseDto> getUpcomingByMovie(Long movieId){
-        return showRepository.findByMovieIdAndShowStartTimeAfterAndStatus(movieId,LocalDateTime.now(),showStatusEnum.SCHEDULED)
+        return showRepository.findByMovieIdAndShowStartTimeAfterAndStatus(movieId,IndiaTime.now(),showStatusEnum.SCHEDULED)
                 .stream().map(this::toDto).toList();
     }
     public showResponseDto getById(Long id){

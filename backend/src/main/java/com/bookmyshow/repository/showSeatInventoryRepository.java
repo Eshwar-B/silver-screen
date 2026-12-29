@@ -19,7 +19,8 @@ public interface showSeatInventoryRepository extends JpaRepository<showSeatInven
      * Called periodically by SeatLockCleanupService.
      */
     @Modifying
-    @Query("UPDATE showSeatInventoryEntity inv SET inv.status = :availableStatus, inv.lockExpiresAt = NULL " +
+    @Query("UPDATE showSeatInventoryEntity inv SET inv.status = :availableStatus, inv.lockExpiresAt = NULL, " +
+           "inv.heldByBookingId = NULL " +
            "WHERE inv.status = :lockedStatus AND inv.lockExpiresAt IS NOT NULL AND inv.lockExpiresAt < :now")
     int releaseExpiredLocks(@Param("availableStatus") seatInventoryStatusEnum availableStatus,
                             @Param("lockedStatus") seatInventoryStatusEnum lockedStatus,

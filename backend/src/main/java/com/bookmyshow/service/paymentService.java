@@ -7,6 +7,7 @@ import com.bookmyshow.dto.paymentResponseDto;
 import com.bookmyshow.entity.*;
 import com.bookmyshow.exception.BookingNotFoundException;
 import com.bookmyshow.exception.PaymentFailedException;
+import com.bookmyshow.exception.SeatHoldExpiredException;
 import com.bookmyshow.kafka.BookingEventProducer;
 import com.bookmyshow.kafka.event.NotificationEvent;
 import com.bookmyshow.kafka.event.PaymentCompletedEvent;
@@ -14,14 +15,18 @@ import com.bookmyshow.repository.bookingRepository;
 import com.bookmyshow.repository.bookingSeatRepository;
 import com.bookmyshow.repository.paymentRepository;
 import com.bookmyshow.repository.showSeatInventoryRepository;
+import io.github.resilience4j.circuitbreaker.CallNotPermittedException;
 import io.github.resilience4j.circuitbreaker.annotation.CircuitBreaker;
 import io.github.resilience4j.retry.annotation.Retry;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.time.LocalDateTime;
+import java.util.List;
 
 /**
  * PaymentService uses:
@@ -70,8 +75,12 @@ public class paymentService {
         }
 
         if (booking.getBookingStatus() != bookingStatusEnum.INITIATED) {
-            throw new IllegalStateException("Booking is not in INITIATED state. Current: " + booking.getBookingStatus());
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "This booking cannot be paid for: it is already " + booking.getBookingStatus().name().toLowerCase());
         }
+
+        // Check before charging: the seats may have gone to someone else since they were locked
+        List<showSeatInventoryEntity> heldSeats = requireHeldSeats(booking);
 
         // FACTORY + STRATEGY: Get the right payment processor without if/else chains
         PaymentStrategy strategy = strategyFactory.getStrategy(request.getPaymentMethod());
@@ -96,7 +105,7 @@ public class paymentService {
             bookingRepository.save(booking);
 
             // Transition seat status: LOCKED → BOOKED
-            confirmSeatsBooked(booking);
+            confirmSeatsBooked(heldSeats);
 
             log.info("Payment successful: booking={} txn={}", booking.getBookingReference(), txnRef);
 
@@ -135,10 +144,10 @@ public class paymentService {
     }
 
     /**
-     * CIRCUIT BREAKER FALLBACK: Called when payment gateway is unavailable.
-     * Returns a queued/pending response instead of propagating failure.
+     * CIRCUIT BREAKER FALLBACK: Called only while the circuit is open, i.e. the payment
+     * gateway is unavailable. Other errors reach the user with their own message.
      */
-    public paymentResponseDto paymentFallback(String userEmail, paymentRequestDto request, Exception ex) {
+    public paymentResponseDto paymentFallback(String userEmail, paymentRequestDto request, CallNotPermittedException ex) {
         log.error("Payment circuit breaker OPEN - fallback for booking={}: {}",
                 request.getBookingId(), ex.getMessage());
         throw new PaymentFailedException("Payment gateway temporarily unavailable. Please try again shortly.");
@@ -151,16 +160,25 @@ public class paymentService {
         return toDto(payment, payment.getBooking());
     }
 
-    private void confirmSeatsBooked(bookingEntity booking) {
-        // Only mark seats from THIS booking as BOOKED — correct, precise approach
-        bookingSeatRepository.findByBookingId(booking.getId()).forEach(bs ->
-            inventoryRepository.findByShowIdAndSeatId(booking.getShow().getId(), bs.getSeat().getId())
-                .ifPresent(inv -> {
-                    inv.setStatus(seatInventoryStatusEnum.BOOKED);
-                    inv.setLockExpiresAt(null);
-                    inventoryRepository.save(inv);
-                })
-        );
+    /** Returns the booking's seats, or refuses if its lock on any of them has run out. */
+    private List<showSeatInventoryEntity> requireHeldSeats(bookingEntity booking) {
+        LocalDateTime now = LocalDateTime.now();
+        return bookingSeatRepository.findByBookingId(booking.getId()).stream()
+                .map(bs -> inventoryRepository
+                        .findByShowIdAndSeatId(booking.getShow().getId(), bs.getSeat().getId())
+                        .filter(inv -> inv.isLockedBy(booking.getId(), now))
+                        .orElseThrow(() -> new SeatHoldExpiredException(
+                                "Your seat hold has expired. Please choose your seats again.")))
+                .toList();
+    }
+
+    private void confirmSeatsBooked(List<showSeatInventoryEntity> heldSeats) {
+        // @Version makes this fail if another booking took a seat while the payment was running
+        heldSeats.forEach(inv -> {
+            inv.setStatus(seatInventoryStatusEnum.BOOKED);
+            inv.setLockExpiresAt(null);
+            inventoryRepository.save(inv);
+        });
     }
 
     private paymentResponseDto toDto(paymentEntity payment, bookingEntity booking) {

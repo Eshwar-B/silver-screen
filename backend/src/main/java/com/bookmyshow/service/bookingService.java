@@ -11,15 +11,18 @@ import com.bookmyshow.kafka.BookingEventProducer;
 import com.bookmyshow.kafka.event.BookingCancelledEvent;
 import com.bookmyshow.kafka.event.BookingCreatedEvent;
 import com.bookmyshow.repository.*;
+import com.bookmyshow.util.IndiaTime;
 import jakarta.persistence.OptimisticLockException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.http.HttpStatus;
 import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.retry.annotation.Backoff;
 import org.springframework.retry.annotation.Retryable;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
@@ -87,6 +90,9 @@ public class bookingService {
         if (show.getStatus() != showStatusEnum.SCHEDULED) {
             throw new IllegalStateException("Show is not available for booking");
         }
+        if (!show.getShowStartTime().isAfter(IndiaTime.now())) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "This show has already started");
+        }
 
         List<seatEntity> seats = seatRepository.findAllById(request.getSeatIds());
         if (seats.size() != request.getSeatIds().size()) {
@@ -107,8 +113,7 @@ public class bookingService {
             if (inventory.getStatus() == seatInventoryStatusEnum.LOCKED
                     && inventory.getLockExpiresAt() != null
                     && inventory.getLockExpiresAt().isBefore(LocalDateTime.now())) {
-                inventory.setStatus(seatInventoryStatusEnum.AVAILABLE);
-                inventory.setLockExpiresAt(null);
+                inventory.release();
             }
 
             if (inventory.getStatus() != seatInventoryStatusEnum.AVAILABLE) {
@@ -136,6 +141,9 @@ public class bookingService {
                 .build();
 
         bookingEntity savedBooking = bookingRepository.save(booking);
+
+        // Record who holds each seat, so only this booking can pay for or release it
+        lockedInventory.forEach(inventory -> inventory.setHeldByBookingId(savedBooking.getId()));
 
         // Save individual seat associations
         List<String> seatLabels = new ArrayList<>();
@@ -183,13 +191,13 @@ public class bookingService {
             throw new IllegalStateException("Booking already cancelled");
         }
 
-        // Release seat locks
+        // Release only the seats this booking still holds; others may have been booked since
         List<bookingSeatEntity> bookingSeats = bookingSeatRepository.findByBookingId(bookingId);
         for (bookingSeatEntity bs : bookingSeats) {
             inventoryRepository.findByShowIdAndSeatId(booking.getShow().getId(), bs.getSeat().getId())
+                    .filter(inv -> inv.isHeldBy(bookingId))
                     .ifPresent(inv -> {
-                        inv.setStatus(seatInventoryStatusEnum.AVAILABLE);
-                        inv.setLockExpiresAt(null);
+                        inv.release();
                         inventoryRepository.save(inv);
                     });
         }
