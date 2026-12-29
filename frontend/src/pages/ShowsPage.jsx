@@ -20,13 +20,11 @@ export default function ShowsPage() {
   useEffect(() => {
     const load = async () => {
       try {
-        const { data } = await movieApi.getAll();
-        const entries = await Promise.all(data.map(async (movie) => {
-          const shows = await showApi.getByMovie(movie.id).then(r => r.data, () => []);
-          return [movie.id, shows.sort((a, b) => a.showStartTime.localeCompare(b.showStartTime))];
-        }));
-        setMovies(data);
-        setShowsMap(Object.fromEntries(entries));
+        const [{ data: allMovies }, { data: allShows }] = await Promise.all([movieApi.getAll(), showApi.getAll()]);
+        const byMovie = {};
+        allShows.forEach(show => { (byMovie[show.movieId] ||= []).push(show); }); // already sorted by time
+        setMovies(allMovies);
+        setShowsMap(byMovie);
       } catch {
         setFailed(true);
       } finally {

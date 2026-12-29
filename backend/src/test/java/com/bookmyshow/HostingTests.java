@@ -3,6 +3,7 @@ package com.bookmyshow;
 import com.bookmyshow.entity.showEntity;
 import com.bookmyshow.kafka.event.BookingCreatedEvent;
 import com.bookmyshow.support.IntegrationTest;
+import com.bookmyshow.util.Masked;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -38,7 +39,8 @@ class HostingTests extends IntegrationTest {
         assertThat(log).containsOnlyOnce("[AUDIT] BOOKING_CREATED | ref=" + reference)
                 .containsOnlyOnce("[AUDIT] PAYMENT_COMPLETED | ref=" + reference)
                 .containsOnlyOnce("[AUDIT] BOOKING_CANCELLED | ref=" + reference)
-                .contains("[NOTIFICATION] Payment completed - sending ticket to " + email);
+                .contains("[NOTIFICATION] Payment completed - sending ticket to " + Masked.email(email))
+                .doesNotContain(email);
     }
 
     @Test

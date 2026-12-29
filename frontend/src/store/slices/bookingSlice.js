@@ -1,13 +1,13 @@
 import { createSlice, createAsyncThunk } from '@reduxjs/toolkit';
-import { bookingApi, paymentApi } from '../../services/api';
+import { BOOKINGS_PER_PAGE, bookingApi, paymentApi } from '../../services/api';
 
 export const initiateBooking = createAsyncThunk('booking/initiate', async (data, { rejectWithValue }) => {
   try { return (await bookingApi.initiate(data)).data; }
   catch (err) { return rejectWithValue(err.response?.data?.message || 'Booking failed'); }
 });
 
-export const fetchMyBookings = createAsyncThunk('booking/fetchMine', async (_, { rejectWithValue }) => {
-  try { return (await bookingApi.getMyBookings()).data; }
+export const fetchMyBookings = createAsyncThunk('booking/fetchMine', async (page = 0, { rejectWithValue }) => {
+  try { return (await bookingApi.getMyBookings(page)).data; }
   catch (err) { return rejectWithValue(err.response?.data?.message || 'Failed to fetch bookings'); }
 });
 
@@ -24,7 +24,7 @@ export const cancelBooking = createAsyncThunk('booking/cancel', async (id, { rej
 const bookingSlice = createSlice({
   name: 'booking',
   initialState: {
-    current: null, list: [], payment: null,
+    current: null, list: [], hasOlder: false, payment: null,
     selectedSeats: [], loading: false, error: null,
   },
   reducers: {
@@ -42,7 +42,11 @@ const bookingSlice = createSlice({
       .addCase(initiateBooking.pending, (state) => { state.loading = true; state.error = null; })
       .addCase(initiateBooking.fulfilled, (state, action) => { state.loading = false; state.current = action.payload; })
       .addCase(initiateBooking.rejected, (state, action) => { state.loading = false; state.error = action.payload; })
-      .addCase(fetchMyBookings.fulfilled, (state, action) => { state.list = action.payload; })
+      .addCase(fetchMyBookings.fulfilled, (state, action) => {
+        const known = new Set(action.payload.map(b => b.id));
+        state.list = action.meta.arg ? [...state.list.filter(b => !known.has(b.id)), ...action.payload] : action.payload;
+        state.hasOlder = action.payload.length === BOOKINGS_PER_PAGE;
+      })
       .addCase(processPayment.pending, (state) => { state.loading = true; state.error = null; })
       .addCase(processPayment.fulfilled, (state, action) => { state.loading = false; state.payment = action.payload; })
       .addCase(processPayment.rejected, (state, action) => { state.loading = false; state.error = action.payload; })

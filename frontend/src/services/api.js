@@ -94,6 +94,7 @@ export const theatreApi = {
 
 // ── Shows ─────────────────────────────────────────────────────────────────────
 export const showApi = {
+  getAll: () => api.get('/shows'),
   getByMovie: (movieId) => api.get(`/shows?movieId=${movieId}`),
   getById: (id) => api.get(`/shows/${id}`),
   create: (data) => api.post('/shows', data),
@@ -108,9 +109,10 @@ export const screenApi = {
 };
 
 // ── Bookings ──────────────────────────────────────────────────────────────────
+export const BOOKINGS_PER_PAGE = 20;
 export const bookingApi = {
   initiate: (data) => api.post('/bookings', data),
-  getMyBookings: () => api.get('/bookings'),
+  getMyBookings: (page = 0) => api.get('/bookings', { params: { page, size: BOOKINGS_PER_PAGE } }),
   getById: (id) => api.get(`/bookings/${id}`),
   getHistory: (id) => api.get(`/bookings/${id}/history`),
   cancel: (id) => api.delete(`/bookings/${id}/cancel`),

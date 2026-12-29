@@ -4,6 +4,7 @@ import com.bookmyshow.kafka.event.BookingCancelledEvent;
 import com.bookmyshow.kafka.event.BookingCreatedEvent;
 import com.bookmyshow.kafka.event.NotificationEvent;
 import com.bookmyshow.kafka.event.PaymentCompletedEvent;
+import com.bookmyshow.util.Masked;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.kafka.annotation.KafkaListener;
@@ -25,15 +26,15 @@ public class NotificationConsumer {
             containerFactory = "kafkaListenerContainerFactory")
     @TransactionalEventListener(fallbackExecution = true) // used when Kafka is off
     public void onBookingCreated(@Payload BookingCreatedEvent event) {
-        log.info("[NOTIFICATION] Booking created - sending confirmation to {}", event.userEmail());
-        sendBookingConfirmation(event);
+        log.info("[NOTIFICATION] Seats held - telling {}", Masked.email(event.userEmail()));
+        sendSeatsHeldEmail(event);
     }
 
     @KafkaListener(topics = KafkaTopicConfig.TOPIC_PAYMENT_COMPLETED, groupId = "notification-group",
             containerFactory = "kafkaListenerContainerFactory")
     @TransactionalEventListener(fallbackExecution = true) // used when Kafka is off
     public void onPaymentCompleted(@Payload PaymentCompletedEvent event) {
-        log.info("[NOTIFICATION] Payment completed - sending ticket to {}", event.userEmail());
+        log.info("[NOTIFICATION] Payment completed - sending ticket to {}", Masked.email(event.userEmail()));
         sendTicketEmail(event);
     }
 
@@ -41,7 +42,7 @@ public class NotificationConsumer {
             containerFactory = "kafkaListenerContainerFactory")
     @TransactionalEventListener(fallbackExecution = true) // used when Kafka is off
     public void onNotificationTriggered(@Payload NotificationEvent event) {
-        log.info("[NOTIFICATION] type={} to={} subject={}", event.type(), event.recipientEmail(), event.subject());
+        log.info("[NOTIFICATION] type={} to={} subject={}", event.type(), Masked.email(event.recipientEmail()), event.subject());
         // In production: call email/SMS provider here
     }
 
@@ -49,20 +50,20 @@ public class NotificationConsumer {
             containerFactory = "kafkaListenerContainerFactory")
     @TransactionalEventListener(fallbackExecution = true) // used when Kafka is off
     public void onBookingCancelled(@Payload BookingCancelledEvent event) {
-        log.info("[NOTIFICATION] Booking cancelled - notifying {}", event.userEmail());
+        log.info("[NOTIFICATION] Booking cancelled - notifying {}", Masked.email(event.userEmail()));
         sendCancellationEmail(event);
     }
 
-    private void sendBookingConfirmation(BookingCreatedEvent event) {
+    private void sendSeatsHeldEmail(BookingCreatedEvent event) {
         log.info("""
                 [EMAIL SIMULATION]
                 To: {}
-                Subject: Booking Confirmed - {}
+                Subject: Your seats are held - {}
                 Hi {},
-                Your booking {} for {} on {} has been confirmed.
+                Booking {} for {} on {} is held for 10 minutes. Pay in time to keep it.
                 Seats: {} | Total: ₹{}
                 """,
-                event.userEmail(), event.bookingReference(), event.userName(),
+                Masked.email(event.userEmail()), event.bookingReference(), event.userName(),
                 event.bookingReference(), event.movieTitle(), event.showStartTime(),
                 event.seatLabels(), event.totalAmount());
     }
@@ -76,12 +77,12 @@ public class NotificationConsumer {
                 Payment of ₹{} via {} successful. Txn: {}
                 Your e-ticket is ready. Enjoy the show!
                 """,
-                event.userEmail(), event.bookingReference(), event.userName(),
+                Masked.email(event.userEmail()), event.bookingReference(), event.userName(),
                 event.amount(), event.paymentMethod(), event.transactionReference());
     }
 
     private void sendCancellationEmail(BookingCancelledEvent event) {
         log.info("[EMAIL SIMULATION] Cancellation email sent to {} for booking {}",
-                event.userEmail(), event.bookingReference());
+                Masked.email(event.userEmail()), event.bookingReference());
     }
 }

@@ -1,2 +1,3 @@
 package com.bookmyshow.entity;
-public enum bookingStatusEnum { INITIATED, CONFIRMED, CANCELLED, FAILED }
+/** EXPIRED: not paid for before the seats were given up. */
+public enum bookingStatusEnum { INITIATED, CONFIRMED, CANCELLED, FAILED, EXPIRED }

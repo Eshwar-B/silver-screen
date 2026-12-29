@@ -35,11 +35,17 @@ spring:
       auto-offset-reset: earliest
       key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
       value-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+  # So that one slow job (such as sending to Kafka while it is down) does not hold up the others
+  task:
+    scheduling:
+      pool:
+        size: 3
   # Spring Boot 3.x: redis config is under spring.data.redis
   data:
     redis:
       host: ${REDIS_HOST:localhost}
       port: ${REDIS_PORT:6379}
+      password: ${REDIS_PASSWORD:}
       timeout: 2000ms
       connect-timeout: 2000ms
 
@@ -99,10 +105,13 @@ security:
 resilience4j:
   circuitbreaker:
     instances:
-      default:
+      # Used by PaymentGateway: asks the payment provider again after 30 seconds
+      paymentGateway:
         sliding-window-size: 10
+        minimum-number-of-calls: 5
         failure-rate-threshold: 50
-        wait-duration-in-open-state: 10s
+        wait-duration-in-open-state: 30s
+        permitted-number-of-calls-in-half-open-state: 2
       # After two failed calls the app does without MongoDB for 30 seconds
       mongodb:
         sliding-window-size: 4

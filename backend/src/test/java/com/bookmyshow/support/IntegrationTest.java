@@ -42,10 +42,19 @@ public abstract class IntegrationTest {
     @Autowired protected SeatLockCleanupService cleanupService;
 
     protected String newUser() {
+        return newUser(passwordEncoder.encode(PASSWORD));
+    }
+
+    /** Cannot sign in, but is created at once: encoding a password is slow on purpose. */
+    protected String newUserFast() {
+        return newUser("no-password");
+    }
+
+    private String newUser(String encodedPassword) {
         userEntity user = new userEntity();
         user.setName("Test User");
         user.setEmail(UUID.randomUUID() + "@example.com");
-        user.setPassword(passwordEncoder.encode(PASSWORD));
+        user.setPassword(encodedPassword);
         user.setRole(userRoleEnum.USER);
         return users.save(user).getEmail();
     }

@@ -4,6 +4,7 @@ import com.bookmyshow.dto.BookingHistoryDto;
 import com.bookmyshow.dto.bookingRequestDto;
 import com.bookmyshow.dto.bookingResponseDto;
 import com.bookmyshow.mongo.BookingHistoryStore;
+import com.bookmyshow.service.RefundService;
 import com.bookmyshow.service.bookingService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
@@ -18,10 +19,12 @@ public class bookingController {
 
     private final bookingService bookingService;
     private final BookingHistoryStore history;
+    private final RefundService refunds;
 
-    public bookingController(bookingService bookingService, BookingHistoryStore history) {
+    public bookingController(bookingService bookingService, BookingHistoryStore history, RefundService refunds) {
         this.bookingService = bookingService;
         this.history = history;
+        this.refunds = refunds;
     }
 
     @PostMapping
@@ -32,8 +35,10 @@ public class bookingController {
     }
 
     @GetMapping
-    public List<bookingResponseDto> getMyBookings(Authentication auth) {
-        return bookingService.getUserBookings(auth.getName());
+    public List<bookingResponseDto> getMyBookings(Authentication auth,
+                                                  @RequestParam(defaultValue = "0") int page,
+                                                  @RequestParam(defaultValue = "50") int size) {
+        return bookingService.getUserBookings(auth.getName(), Math.max(page, 0), Math.min(Math.max(size, 1), 50));
     }
 
     @GetMapping("/{id}")
@@ -49,6 +54,8 @@ public class bookingController {
 
     @DeleteMapping("/{id}/cancel")
     public bookingResponseDto cancelBooking(Authentication auth, @PathVariable Long id) {
-        return bookingService.cancelBooking(auth.getName(), id);
+        bookingService.cancelBooking(auth.getName(), id);
+        refunds.refundPending();
+        return bookingService.getBookingById(auth.getName(), id);
     }
 }

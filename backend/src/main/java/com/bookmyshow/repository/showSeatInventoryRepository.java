@@ -7,11 +7,14 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import java.time.LocalDateTime;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
 public interface showSeatInventoryRepository extends JpaRepository<showSeatInventoryEntity, Long> {
     Optional<showSeatInventoryEntity> findByShowIdAndSeatId(Long showId, Long seatId);
+    List<showSeatInventoryEntity> findByShowIdAndSeatIdIn(Long showId, Collection<Long> seatIds);
+    List<showSeatInventoryEntity> findByShowId(Long showId);
     List<showSeatInventoryEntity> findByShowIdAndStatus(Long showId, seatInventoryStatusEnum status);
 
     /**

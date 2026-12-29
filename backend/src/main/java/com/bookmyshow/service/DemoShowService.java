@@ -63,7 +63,7 @@ public class DemoShowService {
             LocalDateTime start = nextStart(show.getShowStartTime(), now);
             if (booked.contains(show.getId())) {
                 // People see this show in My bookings, so it keeps its date and a copy takes its place
-                showService.create(copyOf(show, start));
+                showService.save(copyOf(show, start));
                 show.setStatus(showStatusEnum.COMPLETED);
             } else {
                 show.setShowEndTime(start.plus(length(show)));

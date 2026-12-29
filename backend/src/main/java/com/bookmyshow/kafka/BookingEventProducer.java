@@ -4,17 +4,19 @@ import com.bookmyshow.kafka.event.BookingCancelledEvent;
 import com.bookmyshow.kafka.event.BookingCreatedEvent;
 import com.bookmyshow.kafka.event.NotificationEvent;
 import com.bookmyshow.kafka.event.PaymentCompletedEvent;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import com.bookmyshow.repository.outboxRepository;
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.ApplicationEventPublisher;
-import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.stereotype.Component;
 
 /**
  * OBSERVER PATTERN (Producer side): The booking/payment services publish domain
  * events without knowing who consumes them. Consumers (notification, logging)
  * react independently — classic publish/subscribe Observer implementation via Kafka.
+ * OUTBOX PATTERN: the event is saved in the same transaction as the booking or payment, and
+ * OutboxSender sends it afterwards. Kafka can be down without stopping anyone from booking.
  *
  * Without Kafka (app.kafka.enabled=false) the same consumers get the events directly,
  * once the booking or payment has been saved.
@@ -22,16 +24,16 @@ import org.springframework.stereotype.Component;
 @Component
 public class BookingEventProducer {
 
-    private static final Logger log = LoggerFactory.getLogger(BookingEventProducer.class);
-
-    private final KafkaTemplate<String, Object> kafkaTemplate;
+    private final outboxRepository outbox;
+    private final ObjectMapper json;
     private final ApplicationEventPublisher localEvents;
     private final boolean kafkaEnabled;
 
-    public BookingEventProducer(KafkaTemplate<String, Object> kafkaTemplate,
+    public BookingEventProducer(outboxRepository outbox, ObjectMapper json,
                                 ApplicationEventPublisher localEvents,
                                 @Value("${app.kafka.enabled:true}") boolean kafkaEnabled) {
-        this.kafkaTemplate = kafkaTemplate;
+        this.outbox = outbox;
+        this.json = json;
         this.localEvents = localEvents;
         this.kafkaEnabled = kafkaEnabled;
     }
@@ -57,13 +59,10 @@ public class BookingEventProducer {
             localEvents.publishEvent(event);
             return;
         }
-        kafkaTemplate.send(topic, key, event).whenComplete((result, ex) -> {
-            if (ex != null) {
-                log.error("Failed to publish to {} for {}: {}", topic, key, ex.getMessage());
-            } else {
-                log.info("Published to {}: key={} partition={} offset={}", topic, key,
-                        result.getRecordMetadata().partition(), result.getRecordMetadata().offset());
-            }
-        });
+        try {
+            outbox.save(new OutboxEvent(topic, key, event.getClass().getSimpleName(), json.writeValueAsString(event)));
+        } catch (JsonProcessingException e) {
+            throw new IllegalStateException("Cannot store " + event.getClass().getSimpleName(), e);
+        }
     }
 }

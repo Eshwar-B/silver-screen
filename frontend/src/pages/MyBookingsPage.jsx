@@ -12,19 +12,28 @@ const STATUS = {
   INITIATED: { className: '', label: 'Not paid yet', Icon: Clock },
   CANCELLED: { className: 'tag-quiet', label: 'Cancelled', Icon: CircleX },
   FAILED:    { className: 'tag-bad', label: 'Payment failed', Icon: CircleX },
+  EXPIRED:   { className: 'tag-quiet', label: 'Not paid in time', Icon: Clock },
 };
+
+const REFUNDS = { REFUND_PENDING: 'Your money is on its way back', REFUNDED: 'Refunded (simulated)' };
 
 const PAYMENT_METHODS = { UPI: 'UPI', CARD: 'card', WALLET: 'wallet', NET_BANKING: 'net banking' };
 
 export default function MyBookingsPage() {
   const dispatch = useDispatch();
-  const { list } = useSelector(s => s.booking);
+  const { list, hasOlder } = useSelector(s => s.booking);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
   useEffect(() => {
     dispatch(fetchMyBookings()).unwrap().catch(setError).finally(() => setLoading(false));
   }, [dispatch]);
+
+  const [page, setPage] = useState(0);
+  const showOlder = () => {
+    setLoading(true);
+    dispatch(fetchMyBookings(page + 1)).unwrap().then(() => setPage(page + 1), setError).finally(() => setLoading(false));
+  };
 
   return (
     <div className="page">
@@ -44,7 +53,14 @@ export default function MyBookingsPage() {
           <Link to="/movies" className="btn btn-primary">See all movies</Link>
         </div>
       ) : (
-        <ul>{list.map(booking => <Booking key={booking.id} booking={booking} />)}</ul>
+        <>
+          <ul>{list.map(booking => <Booking key={booking.id} booking={booking} />)}</ul>
+          {hasOlder && (
+            <button type="button" className="btn btn-outline" style={{ marginTop: 20 }} onClick={showOlder} disabled={loading}>
+              {loading ? 'Loading…' : 'Show older bookings'}
+            </button>
+          )}
+        </>
       )}
     </div>
   );
@@ -87,7 +103,10 @@ function Booking({ booking }) {
         <div className="title">{seatNames(booking.seats)}</div>
         <p className="soft">{count(booking.seats?.length || 0, 'seat')}, {formatMoney(booking.totalAmount)}</p>
       </div>
-      <div><span className={`tag ${className}`}><Icon size={18} aria-hidden="true" /> {label}</span></div>
+      <div>
+        <span className={`tag ${className}`}><Icon size={18} aria-hidden="true" /> {label}</span>
+        {REFUNDS[booking.paymentStatus] && <p className="soft small" style={{ marginTop: 6 }}>{REFUNDS[booking.paymentStatus]}</p>}
+      </div>
       <div className="booking-end">
         {canCancel && !asking && (
           <button type="button" className="btn btn-outline btn-sm" onClick={() => setAsking(true)}>Cancel booking</button>

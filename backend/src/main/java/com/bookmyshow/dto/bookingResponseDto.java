@@ -1,6 +1,7 @@
 package com.bookmyshow.dto;
 
 import com.bookmyshow.entity.bookingStatusEnum;
+import com.bookmyshow.entity.paymentStatusEnum;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
@@ -18,6 +19,8 @@ public class bookingResponseDto {
     private List<SeatInfoDto> seats;
     private BigDecimal totalAmount;
     private bookingStatusEnum bookingStatus;
+    /** Null while nobody has tried to pay. */
+    private paymentStatusEnum paymentStatus;
     private LocalDateTime bookedAt;
 
     public static class SeatInfoDto {
@@ -60,6 +63,8 @@ public class bookingResponseDto {
     public BigDecimal getTotalAmount() { return totalAmount; }
     public void setTotalAmount(BigDecimal totalAmount) { this.totalAmount = totalAmount; }
     public bookingStatusEnum getBookingStatus() { return bookingStatus; }
+    public paymentStatusEnum getPaymentStatus() { return paymentStatus; }
+    public void setPaymentStatus(paymentStatusEnum paymentStatus) { this.paymentStatus = paymentStatus; }
     public void setBookingStatus(bookingStatusEnum bookingStatus) { this.bookingStatus = bookingStatus; }
     public LocalDateTime getBookedAt() { return bookedAt; }
     public void setBookedAt(LocalDateTime bookedAt) { this.bookedAt = bookedAt; }

@@ -4,6 +4,7 @@ import com.bookmyshow.kafka.event.BookingCancelledEvent;
 import com.bookmyshow.kafka.event.BookingCreatedEvent;
 import com.bookmyshow.kafka.event.PaymentCompletedEvent;
 import com.bookmyshow.mongo.BookingHistoryStore;
+import com.bookmyshow.util.Masked;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.kafka.annotation.KafkaListener;
@@ -52,8 +53,8 @@ public class AuditLogConsumer {
             containerFactory = "kafkaListenerContainerFactory")
     @TransactionalEventListener(fallbackExecution = true) // used when Kafka is off
     public void auditBookingCancelled(@Payload BookingCancelledEvent event) {
-        log.info("[AUDIT] BOOKING_CANCELLED | ref={} | userId={}",
-                event.bookingReference(), event.userEmail());
+        log.info("[AUDIT] BOOKING_CANCELLED | ref={} | user={}",
+                event.bookingReference(), Masked.email(event.userEmail()));
         history.record(event);
     }
 }

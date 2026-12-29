@@ -8,13 +8,14 @@ import com.bookmyshow.exception.ResourceNotFoundException;
 import com.bookmyshow.repository.*;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.cache.annotation.Cacheable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
 
 @Service
 public class screenService {
@@ -77,20 +78,18 @@ public class screenService {
         seatRepository.saveAll(seats);
     }
 
-    @Cacheable(value = "seats", key = "#showId")
+    /** Not cached: it changes with every booking, and takes two short queries. */
     public List<seatAvailabilityDto> getSeatAvailability(Long showId, Long screenId) {
         List<seatEntity> seats = seatRepository.findByScreenIdAndActiveTrue(screenId);
+        Map<Long, seatInventoryStatusEnum> status = inventoryRepository.findByShowId(showId).stream()
+                .collect(Collectors.toMap(row -> row.getSeat().getId(), showSeatInventoryEntity::getStatus));
         return seats.stream().map(seat -> {
             seatAvailabilityDto dto = new seatAvailabilityDto();
             dto.setSeatId(seat.getId());
             dto.setSeatRow(seat.getSeatRow());
             dto.setSeatNumber(seat.getSeatNumber());
             dto.setSeatType(seat.getSeatType());
-            inventoryRepository.findByShowIdAndSeatId(showId, seat.getId())
-                    .ifPresentOrElse(
-                            inv -> dto.setStatus(inv.getStatus()),
-                            () -> dto.setStatus(seatInventoryStatusEnum.AVAILABLE)
-                    );
+            dto.setStatus(status.getOrDefault(seat.getId(), seatInventoryStatusEnum.AVAILABLE));
             dto.setPrice(BigDecimal.ZERO); // Price shown after show selected
             return dto;
         }).toList();

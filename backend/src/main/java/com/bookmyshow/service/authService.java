@@ -30,7 +30,7 @@ public class authService {
         user.setPassword(passwordEncoder.encode(req.getPassword()));
         user.setRole(userRoleEnum.USER); user.setIsActive(true);
         userEntity saved=userRepository.save(user);
-        log.info("New user registered: {}", saved.getEmail());
+        log.info("New user registered: id={}", saved.getId());
         User su=new User(saved.getEmail(),saved.getPassword(),List.of());
         String token=jwtService.generateToken(su,Map.of("role",saved.getRole().name(),"userId",saved.getId()));
         return buildResponse(token,saved);
@@ -39,7 +39,7 @@ public class authService {
         authenticationManager.authenticate(new UsernamePasswordAuthenticationToken(req.getEmail(),req.getPassword()));
         userEntity user=userRepository.findByEmail(req.getEmail())
                 .orElseThrow(()->new ResponseStatusException(HttpStatus.NOT_FOUND,"User not found"));
-        log.info("User logged in: {}", user.getEmail());
+        log.info("User logged in: id={}", user.getId());
         User su=new User(user.getEmail(),user.getPassword(),List.of());
         String token=jwtService.generateToken(su,Map.of("role",user.getRole().name(),"userId",user.getId()));
         return buildResponse(token,user);

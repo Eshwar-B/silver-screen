@@ -29,7 +29,6 @@ public class RedisConfig {
     public static final String CACHE_MOVIES    = "movies";
     public static final String CACHE_THEATRES  = "theatres";
     public static final String CACHE_SHOWS     = "shows";
-    public static final String CACHE_SEATS     = "seats";
 
     @Bean
     public ObjectMapper redisObjectMapper() {
@@ -79,8 +78,6 @@ public class RedisConfig {
         cacheConfigs.put(CACHE_THEATRES, defaultConfig.entryTtl(Duration.ofMinutes(60)));
         // Shows cached for 5 min — availability changes frequently
         cacheConfigs.put(CACHE_SHOWS, defaultConfig.entryTtl(Duration.ofMinutes(5)));
-        // Seat availability: 2 min — hot path, changes constantly during booking
-        cacheConfigs.put(CACHE_SEATS, defaultConfig.entryTtl(Duration.ofMinutes(2)));
 
         return RedisCacheManager.builder(factory)
                 .cacheDefaults(defaultConfig)

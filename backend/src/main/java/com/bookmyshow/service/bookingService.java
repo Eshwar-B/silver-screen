@@ -12,11 +12,13 @@ import com.bookmyshow.kafka.event.BookingCancelledEvent;
 import com.bookmyshow.kafka.event.BookingCreatedEvent;
 import com.bookmyshow.repository.*;
 import com.bookmyshow.util.IndiaTime;
+import com.bookmyshow.util.Masked;
 import jakarta.persistence.OptimisticLockException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.dao.ConcurrencyFailureException;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.http.HttpStatus;
-import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.retry.annotation.Backoff;
 import org.springframework.retry.annotation.Retryable;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
@@ -27,7 +29,10 @@ import org.springframework.web.server.ResponseStatusException;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
 
 /**
  * WHY OPTIMISTIC LOCKING over pessimistic?
@@ -41,7 +46,8 @@ import java.util.List;
 public class bookingService {
 
     private static final Logger log = LoggerFactory.getLogger(bookingService.class);
-    private static final int SEAT_LOCK_MINUTES = 10;
+    static final int SEAT_LOCK_MINUTES = 10;
+    static final int REFUND_HOURS = 2;
     private static final int MAX_SEATS = 10;
 
     private final bookingRepository bookingRepository;
@@ -50,6 +56,7 @@ public class bookingService {
     private final seatRepository seatRepository;
     private final showSeatInventoryRepository inventoryRepository;
     private final userRepository userRepository;
+    private final paymentRepository paymentRepository;
     private final BookingEventProducer eventProducer;
 
     public bookingService(bookingRepository bookingRepository,
@@ -58,6 +65,7 @@ public class bookingService {
                           seatRepository seatRepository,
                           showSeatInventoryRepository inventoryRepository,
                           userRepository userRepository,
+                          paymentRepository paymentRepository,
                           BookingEventProducer eventProducer) {
         this.bookingRepository = bookingRepository;
         this.bookingSeatRepository = bookingSeatRepository;
@@ -65,22 +73,23 @@ public class bookingService {
         this.seatRepository = seatRepository;
         this.inventoryRepository = inventoryRepository;
         this.userRepository = userRepository;
+        this.paymentRepository = paymentRepository;
         this.eventProducer = eventProducer;
     }
 
     /**
      * RETRYABLE: If two users pick the same seat simultaneously,
-     * ObjectOptimisticLockingFailureException is thrown at commit.
+     * one of them gets a ConcurrencyFailureException at commit.
      * Spring Retry transparently retries up to 3 times with 200ms backoff.
      */
     @Transactional
     @Retryable(
-            retryFor = {ObjectOptimisticLockingFailureException.class, OptimisticLockException.class},
+            retryFor = {ConcurrencyFailureException.class, OptimisticLockException.class},
             maxAttempts = 3,
             backoff = @Backoff(delay = 200, multiplier = 2)
     )
     public bookingResponseDto initiateBooking(String userEmail, bookingRequestDto request) {
-        log.info("Initiating booking for user={} show={} seats={}", userEmail, request.getShowId(), request.getSeatIds());
+        log.info("Initiating booking for user={} show={} seats={}", Masked.email(userEmail), request.getShowId(), request.getSeatIds());
 
         userEntity user = userRepository.findByEmail(userEmail)
                 .orElseThrow(() -> new UsernameNotFoundException("User not found: " + userEmail));
@@ -100,13 +109,15 @@ public class bookingService {
                 .orElseThrow(() -> new ResourceNotFoundException("Show not found: " + request.getShowId()));
 
         if (show.getStatus() != showStatusEnum.SCHEDULED) {
-            throw new IllegalStateException("Show is not available for booking");
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "This show can no longer be booked");
         }
         if (!show.getShowStartTime().isAfter(IndiaTime.now())) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "This show has already started");
         }
 
-        List<seatEntity> seats = seatRepository.findAllById(request.getSeatIds());
+        // Always in the same order, so two bookings cannot wait for each other's seats
+        List<seatEntity> seats = seatRepository.findAllById(request.getSeatIds()).stream()
+                .sorted(Comparator.comparing(seatEntity::getId)).toList();
         if (seats.size() != request.getSeatIds().size()) {
             throw new ResourceNotFoundException("One or more seats not found");
         }
@@ -169,7 +180,7 @@ public class bookingService {
             seatLabels.add(seat.getSeatRow() + seat.getSeatNumber());
         }
 
-        log.info("Booking initiated: ref={} user={} total={}", savedBooking.getBookingReference(), userEmail, totalAmount);
+        log.info("Booking initiated: ref={} userId={} total={}", savedBooking.getBookingReference(), user.getId(), totalAmount);
 
         // OBSERVER PATTERN: Publish event — notification/audit consumers react independently
         eventProducer.publishBookingCreated(new BookingCreatedEvent(
@@ -187,20 +198,23 @@ public class bookingService {
                 LocalDateTime.now()
         ));
 
-        return toDto(savedBooking, show, seats, seatLabels);
+        return toDto(savedBooking, show, seats);
     }
 
     @Transactional
     public bookingResponseDto cancelBooking(String userEmail, Long bookingId) {
-        bookingEntity booking = bookingRepository.findById(bookingId)
+        bookingEntity booking = bookingRepository.findForUpdate(bookingId)
                 .orElseThrow(() -> new BookingNotFoundException("Booking not found: " + bookingId));
 
         if (!booking.getUser().getEmail().equals(userEmail)) {
             throw new org.springframework.security.access.AccessDeniedException("Not your booking");
         }
 
-        if (booking.getBookingStatus() == bookingStatusEnum.CANCELLED) {
-            throw new IllegalStateException("Booking already cancelled");
+        switch (booking.getBookingStatus()) {
+            case CANCELLED -> throw new ResponseStatusException(HttpStatus.CONFLICT, "This booking is already cancelled");
+            case EXPIRED, FAILED -> throw new ResponseStatusException(HttpStatus.CONFLICT, "This booking is already closed");
+            case CONFIRMED -> refund(booking);
+            case INITIATED -> { }
         }
 
         // Release only the seats this booking still holds; others may have been booked since
@@ -225,21 +239,36 @@ public class bookingService {
         log.info("Booking cancelled: ref={}", booking.getBookingReference());
         showEntity show = booking.getShow();
         List<seatEntity> seats = bookingSeats.stream().map(bookingSeatEntity::getSeat).toList();
-        List<String> seatLabels = seats.stream()
-                .map(s -> s.getSeatRow() + s.getSeatNumber()).toList();
-        return toDto(booking, show, seats, seatLabels);
+        return toDto(booking, show, seats);
     }
 
+    /** RefundService sends the money back once the cancellation is saved. */
+    private void refund(bookingEntity booking) {
+        if (IndiaTime.now().isAfter(booking.getShow().getShowStartTime().minusHours(REFUND_HOURS))) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "A paid booking can be cancelled until " + REFUND_HOURS + " hours before the show");
+        }
+        paymentRepository.findByBookingId(booking.getId())
+                .filter(payment -> payment.getPaymentStatus() == paymentStatusEnum.SUCCESS)
+                .ifPresent(payment -> payment.setPaymentStatus(paymentStatusEnum.REFUND_PENDING));
+    }
+
+    /** Newest first. Seats and payments are read for the whole page at once, not per booking. */
     @Transactional(readOnly = true)
-    public List<bookingResponseDto> getUserBookings(String userEmail) {
+    public List<bookingResponseDto> getUserBookings(String userEmail, int page, int size) {
         userEntity user = userRepository.findByEmail(userEmail)
                 .orElseThrow(() -> new UsernameNotFoundException("User not found"));
-        List<bookingEntity> bookings = bookingRepository.findByUserIdOrderByBookedAtDesc(user.getId());
+        List<bookingEntity> bookings = bookingRepository.findByUserIdOrderByBookedAtDescIdDesc(user.getId(), PageRequest.of(page, size));
+        List<Long> ids = bookings.stream().map(bookingEntity::getId).toList();
+        Map<Long, List<seatEntity>> seats = bookingSeatRepository.findByBookingIdIn(ids).stream()
+                .collect(Collectors.groupingBy(s -> s.getBooking().getId(),
+                        Collectors.mapping(bookingSeatEntity::getSeat, Collectors.toList())));
+        Map<Long, paymentStatusEnum> payments = paymentRepository.findByBookingIdIn(ids).stream()
+                .collect(Collectors.toMap(p -> p.getBooking().getId(), paymentEntity::getPaymentStatus));
         return bookings.stream().map(booking -> {
-            List<bookingSeatEntity> bookingSeats = bookingSeatRepository.findByBookingId(booking.getId());
-            List<seatEntity> seats = bookingSeats.stream().map(bookingSeatEntity::getSeat).toList();
-            List<String> labels = seats.stream().map(s -> s.getSeatRow() + s.getSeatNumber()).toList();
-            return toDto(booking, booking.getShow(), seats, labels);
+            bookingResponseDto dto = toDto(booking, booking.getShow(), seats.getOrDefault(booking.getId(), List.of()));
+            dto.setPaymentStatus(payments.get(booking.getId()));
+            return dto;
         }).toList();
     }
 
@@ -251,9 +280,9 @@ public class bookingService {
             throw new org.springframework.security.access.AccessDeniedException("Not your booking");
         }
         List<bookingSeatEntity> bookingSeats = bookingSeatRepository.findByBookingId(bookingId);
-        List<seatEntity> seats = bookingSeats.stream().map(bookingSeatEntity::getSeat).toList();
-        List<String> labels = seats.stream().map(s -> s.getSeatRow() + s.getSeatNumber()).toList();
-        return toDto(booking, booking.getShow(), seats, labels);
+        bookingResponseDto dto = toDto(booking, booking.getShow(), bookingSeats.stream().map(bookingSeatEntity::getSeat).toList());
+        paymentRepository.findByBookingId(bookingId).ifPresent(payment -> dto.setPaymentStatus(payment.getPaymentStatus()));
+        return dto;
     }
 
     private BigDecimal calculateSeatPrice(BigDecimal basePrice, seatTypeEnum type) {
@@ -264,8 +293,7 @@ public class bookingService {
         };
     }
 
-    private bookingResponseDto toDto(bookingEntity booking, showEntity show,
-                                     List<seatEntity> seats, List<String> seatLabels) {
+    private bookingResponseDto toDto(bookingEntity booking, showEntity show, List<seatEntity> seats) {
         bookingResponseDto dto = new bookingResponseDto();
         dto.setId(booking.getId());
         dto.setBookingReference(booking.getBookingReference());

@@ -12,7 +12,9 @@ public class showController {
     @PostMapping @ResponseStatus(HttpStatus.CREATED)
     public showResponseDto create(@Valid @RequestBody showCreateRequestDto req){return showService.create(req);}
     @GetMapping
-    public List<showResponseDto> getUpcomingByMovie(@RequestParam Long movieId){return showService.getUpcomingByMovie(movieId);}
+    public List<showResponseDto> getUpcoming(@RequestParam(required=false) Long movieId){
+        return movieId==null?showService.getUpcoming():showService.getUpcomingByMovie(movieId);
+    }
     @GetMapping("/{id}")
     public showResponseDto getById(@PathVariable Long id){return showService.getById(id);}
 }

@@ -2,15 +2,25 @@ package com.bookmyshow.exception;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.dao.ConcurrencyFailureException;
+import org.springframework.dao.DataAccessException;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.validation.FieldError;
+import org.springframework.web.HttpMediaTypeException;
+import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.ServletRequestBindingException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.server.ResponseStatusException;
+import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 import java.time.LocalDateTime;
 import java.util.HashMap;
@@ -53,11 +63,35 @@ public class GlobalExceptionHandler {
                 .body(new ErrorResponse("NOT_FOUND", ex.getMessage()));
     }
 
-    @ExceptionHandler(OptimisticLockingException.class)
-    public ResponseEntity<ErrorResponse> handleOptimisticLocking(OptimisticLockingException ex) {
-        log.warn("Optimistic locking conflict: {}", ex.getMessage());
+    /** Someone else changed the same seats or booking at the same moment, and trying again did not help. */
+    @ExceptionHandler({ConcurrencyFailureException.class, DataIntegrityViolationException.class})
+    public ResponseEntity<ErrorResponse> handleConflict(DataAccessException ex) {
+        log.warn("Conflicting change: {}", ex.getMessage());
         return ResponseEntity.status(HttpStatus.CONFLICT)
-                .body(new ErrorResponse("CONCURRENT_MODIFICATION", ex.getMessage()));
+                .body(new ErrorResponse("CONFLICT", "Someone changed this at the same moment. Please try again."));
+    }
+
+    @ExceptionHandler(HttpMessageNotReadableException.class)
+    public ResponseEntity<ErrorResponse> handleUnreadable(HttpMessageNotReadableException ex) {
+        return ResponseEntity.badRequest()
+                .body(new ErrorResponse("BAD_REQUEST", "The request could not be read. Check its fields and their values."));
+    }
+
+    @ExceptionHandler(MethodArgumentTypeMismatchException.class)
+    public ResponseEntity<ErrorResponse> handleWrongType(MethodArgumentTypeMismatchException ex) {
+        return ResponseEntity.badRequest()
+                .body(new ErrorResponse("BAD_REQUEST", "\"" + ex.getName() + "\" has a value that is not valid"));
+    }
+
+    /** What Spring itself refuses: a missing parameter, an unknown address, a method that is not allowed. */
+    @ExceptionHandler({ServletRequestBindingException.class, NoResourceFoundException.class,
+            HttpRequestMethodNotSupportedException.class, HttpMediaTypeException.class})
+    public ResponseEntity<ErrorResponse> handleRefusedBySpring(Exception ex) {
+        ProblemDetail problem = ((org.springframework.web.ErrorResponse) ex).getBody();
+        HttpStatus status = HttpStatus.valueOf(problem.getStatus());
+        String message = status == HttpStatus.NOT_FOUND ? "There is nothing at this address" : problem.getDetail();
+        return ResponseEntity.status(status).headers(((org.springframework.web.ErrorResponse) ex).getHeaders())
+                .body(new ErrorResponse(status.name(), message));
     }
 
     @ExceptionHandler(ResponseStatusException.class)

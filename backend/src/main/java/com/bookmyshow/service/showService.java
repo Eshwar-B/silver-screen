@@ -26,6 +26,17 @@ public class showService {
     public showResponseDto create(showCreateRequestDto req){
         if(!req.getShowEndTime().isAfter(req.getShowStartTime()))
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"End time must be after start time");
+        if(!req.getShowStartTime().isAfter(IndiaTime.now()))
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"The show must start in the future");
+        if(showRepository.existsByScreenIdAndStatusAndShowStartTimeBeforeAndShowEndTimeAfter(
+                req.getScreenId(),showStatusEnum.SCHEDULED,req.getShowEndTime(),req.getShowStartTime()))
+            throw new ResponseStatusException(HttpStatus.CONFLICT,"Another show is on this screen at that time");
+        return save(req);
+    }
+
+    /** Without the checks above, for demo shows: some of them share a screen at the same time. */
+    @CacheEvict(value="shows",allEntries=true)
+    public showResponseDto save(showCreateRequestDto req){
         movieEntity movie=movieRepository.findById(req.getMovieId())
                 .orElseThrow(()->new ResponseStatusException(HttpStatus.NOT_FOUND,"Movie not found"));
         screenEntity screen=screenRepository.findById(req.getScreenId())
@@ -49,7 +60,13 @@ public class showService {
                 }).toList());
     }
     public List<showResponseDto> getUpcomingByMovie(Long movieId){
-        return showRepository.findByMovieIdAndShowStartTimeAfterAndStatus(movieId,IndiaTime.now(),showStatusEnum.SCHEDULED)
+        return showRepository.findByMovieIdAndShowStartTimeAfterAndStatusOrderByShowStartTime(movieId,IndiaTime.now(),showStatusEnum.SCHEDULED)
+                .stream().map(this::toDto).toList();
+    }
+
+    /** Every upcoming show, for the page that lists them all. */
+    public List<showResponseDto> getUpcoming(){
+        return showRepository.findByShowStartTimeAfterAndStatusOrderByShowStartTime(IndiaTime.now(),showStatusEnum.SCHEDULED)
                 .stream().map(this::toDto).toList();
     }
     public showResponseDto getById(Long id){
