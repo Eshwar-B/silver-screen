@@ -1,33 +1,47 @@
-HELP.md
+# Private plan: describes security holes that are still open.
+# Remove this line after Phase 2 is finished.
+/PRODUCTION_PLAN.md
+
+# Secrets and local settings
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.jks
+*.p12
+
+# Backend build output
 target/
-.mvn/wrapper/maven-wrapper.jar
-!**/src/main/**/target/
-!**/src/test/**/target/
+*.class
+*.jar
 
-### STS ###
-.apt_generated
-.classpath
-.factorypath
-.project
-.settings
-.springBeans
-.sts4-cache
+# Maven downloads kept inside this folder
+.m2/
 
-### IntelliJ IDEA ###
-.idea
-*.iws
+# Frontend dependencies and build output
+node_modules/
+dist/
+coverage/
+
+# Logs
+logs/
+*.log
+hs_err_pid*
+
+# Database dumps
+*.dump
+*.sql.gz
+
+# Editors
+.idea/
 *.iml
-*.ipr
-
-### NetBeans ###
-/nbproject/private/
-/nbbuild/
-/dist/
-/nbdist/
-/.nb-gradle/
-build/
-!**/src/main/**/build/
-!**/src/test/**/build/
-
-### VS Code ###
 .vscode/
+.settings/
+.classpath
+.project
+
+# Operating system files
+Thumbs.db
+Desktop.ini
+.DS_Store
