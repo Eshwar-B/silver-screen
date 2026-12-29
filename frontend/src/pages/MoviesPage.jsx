@@ -6,7 +6,6 @@ import { getInitials, POSTER_GRADIENTS } from '../utils/helpers';
 
 function MoviePoster({ movie }) {
   const [failed, setFailed] = useState(false);
-  const PLACEHOLDER_URL = '/placeholder.png';
   const gradientIndex = (movie.id || 0) % POSTER_GRADIENTS.length;
   if (movie.posterUrl && !failed) {
     return (
@@ -14,11 +13,6 @@ function MoviePoster({ movie }) {
            loading="lazy"
            onError={() => setFailed(true)}
       />
-    );
-  }
-  if (failed) {
-    return (
-      <img src={PLACEHOLDER_URL} alt="placeholder" style={styles.posterImg} loading="lazy" />
     );
   }
   return (

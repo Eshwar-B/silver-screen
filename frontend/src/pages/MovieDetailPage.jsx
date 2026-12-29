@@ -201,17 +201,11 @@ export default function MovieDetailPage() {
 function PosterSection({ movie }) {
   const [failed, setFailed] = useState(false);
   const gradientIndex = (movie.id || 0) % POSTER_GRADIENTS.length;
-  const PLACEHOLDER_URL = 'https://via.placeholder.com/300x450?text=No+Image';
   if (movie.posterUrl && !failed) {
     return (
       <img src={movie.posterUrl} alt={movie.title} style={styles.posterImg}
            onError={() => setFailed(true)}
       />
-    );
-  }
-  if (failed || !movie.posterUrl) {
-    return (
-      <img src={PLACEHOLDER_URL} alt="placeholder" style={styles.posterImg} loading="lazy" />
     );
   }
   return (
@@ -235,7 +229,7 @@ const styles = {
     fontSize: 28, fontWeight: 800, color: '#fff',
     letterSpacing: 1, marginBottom: 12,
   },
-  posterImg: { width: '100%', height: '100%', objectFit: 'cover', borderRadius: 12 },
+  posterImg: { width: 220, height: 330, objectFit: 'cover', borderRadius: 12, flexShrink: 0 },
   heroInfo: { flex: 1, minWidth: 260 },
   title: { fontSize: 36, fontWeight: 800, marginBottom: 16, lineHeight: 1.15 },
   tags: { display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 14 },
