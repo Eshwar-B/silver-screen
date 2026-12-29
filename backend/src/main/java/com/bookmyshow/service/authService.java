@@ -1,4 +1,5 @@
 package com.bookmyshow.service;
+import com.bookmyshow.mail.Emails;
 import com.bookmyshow.dto.*;
 import com.bookmyshow.entity.*;
 import com.bookmyshow.repository.userRepository;
@@ -17,8 +18,9 @@ public class authService {
     private final PasswordEncoder passwordEncoder;
     private final AuthenticationManager authenticationManager;
     private final jwtService jwtService;
-    public authService(userRepository ur, PasswordEncoder pe, AuthenticationManager am, jwtService js){
-        this.userRepository=ur; this.passwordEncoder=pe; this.authenticationManager=am; this.jwtService=js;
+    private final Emails emails;
+    public authService(userRepository ur, PasswordEncoder pe, AuthenticationManager am, jwtService js, Emails emails){
+        this.userRepository=ur; this.passwordEncoder=pe; this.authenticationManager=am; this.jwtService=js; this.emails=emails;
     }
     public authResponseDto register(registerRequestDto req){
         if(userRepository.findByEmail(req.getEmail()).isPresent())
@@ -29,6 +31,7 @@ public class authService {
         user.setRole(userRoleEnum.USER); user.setIsActive(true);
         userEntity saved=userRepository.save(user);
         log.info("New user registered: id={}", saved.getId());
+        emails.confirmAddress(saved);
         return loggedIn(saved);
     }
     public authResponseDto login(loginRequestDto req){

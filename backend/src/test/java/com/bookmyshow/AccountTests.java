@@ -84,6 +84,13 @@ class AccountTests extends IntegrationTest {
     }
 
     @Test
+    void withoutAMailAccountTheSiteSaysSoAndStillWorks() throws Exception {
+        send("GET", "/auth/features", null, null).andExpect(jsonPath("$.emails").value(false));
+        send("POST", "/auth/forgot-password", null, Map.of("email", email)).andExpect(status().isServiceUnavailable());
+        send("GET", "/users/me", phone, null).andExpect(jsonPath("$.emailToConfirm").value(false));
+    }
+
+    @Test
     void anAccountThatIsSwitchedOffIsSignedOut() throws Exception {
         userEntity user = users.findByEmail(email).orElseThrow();
         user.setIsActive(false);

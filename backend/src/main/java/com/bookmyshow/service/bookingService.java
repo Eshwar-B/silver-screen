@@ -218,6 +218,7 @@ public class bookingService {
             throw new org.springframework.security.access.AccessDeniedException("Not your booking");
         }
 
+        BigDecimal refundAmount = null;
         switch (booking.getBookingStatus()) {
             case CANCELLED -> throw new ResponseStatusException(HttpStatus.CONFLICT, "This booking is already cancelled");
             case EXPIRED, FAILED -> throw new ResponseStatusException(HttpStatus.CONFLICT, "This booking is already closed");
@@ -226,7 +227,7 @@ public class bookingService {
                     throw new ResponseStatusException(HttpStatus.CONFLICT,
                             "A paid booking can be cancelled until " + REFUND_HOURS + " hours before the show");
                 }
-                refund(booking);
+                refundAmount = refund(booking);
             }
             case INITIATED -> { }
         }
@@ -242,7 +243,7 @@ public class bookingService {
                     });
         }
 
-        markCancelled(booking);
+        markCancelled(booking, refundAmount);
         showEntity show = booking.getShow();
         List<seatEntity> seats = bookingSeats.stream().map(bookingSeatEntity::getSeat).toList();
         return toDto(booking, show, seats);
@@ -272,29 +273,30 @@ public class bookingService {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "This show has already started");
         }
         show.setStatus(showStatusEnum.CANCELLED);
-        open.forEach(booking -> {
-            refund(booking);
-            markCancelled(booking);
-        });
+        open.forEach(booking -> markCancelled(booking, refund(booking)));
         log.info("Show {} cancelled with {} bookings", showId, open.size());
         return open.size();
     }
 
-    private void markCancelled(bookingEntity booking) {
+    private void markCancelled(bookingEntity booking, BigDecimal refundAmount) {
         booking.setBookingStatus(bookingStatusEnum.CANCELLED);
         bookingRepository.save(booking);
         eventProducer.publishBookingCancelled(new BookingCancelledEvent(
                 booking.getId(), booking.getBookingReference(),
-                booking.getUser().getEmail(), booking.getUser().getName(), LocalDateTime.now()
+                booking.getUser().getEmail(), booking.getUser().getName(), LocalDateTime.now(),
+                booking.getShow().getMovie().getTitle(), booking.getShow().getShowStartTime(), refundAmount
         ));
         log.info("Booking cancelled: ref={}", booking.getBookingReference());
     }
 
-    /** RefundService sends the money back once the cancellation is saved. */
-    private void refund(bookingEntity booking) {
-        paymentRepository.findByBookingId(booking.getId())
+    /** RefundService sends the money back once the cancellation is saved. Returns the amount, or null if nothing was paid. */
+    private BigDecimal refund(bookingEntity booking) {
+        return paymentRepository.findByBookingId(booking.getId())
                 .filter(payment -> payment.getPaymentStatus() == paymentStatusEnum.SUCCESS)
-                .ifPresent(payment -> payment.setPaymentStatus(paymentStatusEnum.REFUND_PENDING));
+                .map(payment -> {
+                    payment.setPaymentStatus(paymentStatusEnum.REFUND_PENDING);
+                    return payment.getAmount();
+                }).orElse(null);
     }
 
     /** Newest first. Seats and payments are read for the whole page at once, not per booking. */

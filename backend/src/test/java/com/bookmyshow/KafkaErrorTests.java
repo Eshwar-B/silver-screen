@@ -59,7 +59,7 @@ class KafkaErrorTests {
     }
 
     private static BookingCancelledEvent event(String reference) {
-        return new BookingCancelledEvent(1L, reference, "user@example.com", "Test User", LocalDateTime.now());
+        return new BookingCancelledEvent(1L, reference, "user@example.com", "Test User", LocalDateTime.now(), "Test Movie", LocalDateTime.now(), null);
     }
 
     private List<ConsumerRecord<String, byte[]>> putAside(int expected) {

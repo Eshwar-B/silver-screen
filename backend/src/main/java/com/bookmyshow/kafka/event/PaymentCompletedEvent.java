@@ -2,6 +2,7 @@ package com.bookmyshow.kafka.event;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.util.List;
 
 public record PaymentCompletedEvent(
         Long paymentId,
@@ -12,5 +13,10 @@ public record PaymentCompletedEvent(
         String paymentMethod,
         String transactionReference,
         BigDecimal amount,
-        LocalDateTime paidAt
+        LocalDateTime paidAt,
+        String movieTitle,
+        String theatreName,
+        String screenName,
+        LocalDateTime showStartTime,
+        List<String> seatLabels
 ) {}

@@ -87,6 +87,6 @@ class OutboxTests extends IntegrationTest {
     }
 
     private static BookingCancelledEvent event(String reference) {
-        return new BookingCancelledEvent(1L, reference, "a@example.com", "A", TIME);
+        return new BookingCancelledEvent(1L, reference, "a@example.com", "A", TIME, "Test Movie", TIME, null);
     }
 }

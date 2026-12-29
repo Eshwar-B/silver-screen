@@ -13,12 +13,12 @@ export const USER = { token: 'user-token', userId: 7, email: 'asha@example.com',
 export const ADMIN = { token: 'admin-token', userId: 1, email: 'admin@example.com', role: 'ADMIN' };
 
 /** Opens the whole site at this address. */
-export function open(path, { as, state } = {}) {
+export function open(path, { as, state, hash } = {}) {
   const store = configureStore({ reducer: { auth: authReducer, movies: movieReducer, booking: bookingReducer } });
   if (as) store.dispatch(signedIn(as));
   render(
     <Provider store={store}>
-      <MemoryRouter initialEntries={[{ pathname: path, state }]}><App /></MemoryRouter>
+      <MemoryRouter initialEntries={[{ pathname: path, state, hash }]}><App /></MemoryRouter>
     </Provider>,
   );
   return { store, user: userEvent.setup() };

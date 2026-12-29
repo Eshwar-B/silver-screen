@@ -15,6 +15,10 @@ public class userEntity extends baseEntity {
     /** Raised to end every login of this user. */
     @Column(name = "token_version", nullable = false) private int tokenVersion;
 
+    /** True once the owner opened the link sent to this address. */
+    @Column(name = "email_confirmed", nullable = false) private boolean emailConfirmed;
+    public boolean isEmailConfirmed() { return emailConfirmed; }
+    public void setEmailConfirmed(boolean emailConfirmed) { this.emailConfirmed = emailConfirmed; }
     public int getTokenVersion() { return tokenVersion; }
     public void endAllLogins() { tokenVersion++; }
     public Long getId() { return id; }

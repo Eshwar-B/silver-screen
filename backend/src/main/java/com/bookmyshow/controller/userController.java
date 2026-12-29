@@ -47,6 +47,14 @@ public class userController {
         return login;
     }
 
+    /** Sends the link that confirms the email address once more. */
+    @PostMapping("/me/confirm-email")
+    @ResponseStatus(HttpStatus.ACCEPTED)
+    public void sendConfirmLink(Authentication auth) {
+        limiter.take("confirm " + auth.getName(), 3, Duration.ofHours(1));
+        userService.sendConfirmLink(auth.getName());
+    }
+
     /** Also ends the login that sends this request. */
     @PostMapping("/me/sign-out-everywhere")
     @ResponseStatus(HttpStatus.NO_CONTENT)

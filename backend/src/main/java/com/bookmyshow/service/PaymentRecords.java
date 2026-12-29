@@ -106,9 +106,12 @@ public class PaymentRecords {
         });
 
         userEntity user = booking.getUser();
+        showEntity show = booking.getShow();
         events.publishPaymentCompleted(new PaymentCompletedEvent(payment.getId(), bookingId,
                 booking.getBookingReference(), user.getEmail(), user.getName(), payment.getPaymentMethod().name(),
-                transactionReference, payment.getAmount(), payment.getPaidAt()));
+                transactionReference, payment.getAmount(), payment.getPaidAt(),
+                show.getMovie().getTitle(), show.getScreen().getTheatre().getName(), show.getScreen().getName(), show.getShowStartTime(),
+                held.stream().map(row -> row.getSeat().getSeatRow() + row.getSeat().getSeatNumber()).toList()));
         events.publishNotification(new NotificationEvent("PAYMENT_SUCCESS", user.getEmail(), user.getName(),
                 "Payment Successful - " + booking.getBookingReference(),
                 "Your payment of ₹" + payment.getAmount() + " was successful. Enjoy the show!", LocalDateTime.now()));

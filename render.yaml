@@ -40,6 +40,14 @@ services:
       # mongodb+srv://USER:PASSWORD@HOST/bookmyshow from MongoDB Atlas. The site also works without it.
       - key: MONGODB_URI
         sync: false
+      # Optional, for emails: a key from brevo.com and the sender that was verified there. The site also works without them.
+      - key: MAIL_API_KEY
+        sync: false
+      - key: MAIL_FROM
+        sync: false
+      # Address of the website, for the links in those emails
+      - key: SITE_URL
+        value: https://silver-screen-delta.vercel.app
       - key: ADMIN_EMAIL
         sync: false
       - key: ADMIN_PASSWORD

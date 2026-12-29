@@ -39,7 +39,7 @@ class HostingTests extends IntegrationTest {
         assertThat(log).containsOnlyOnce("[AUDIT] BOOKING_CREATED | ref=" + reference)
                 .containsOnlyOnce("[AUDIT] PAYMENT_COMPLETED | ref=" + reference)
                 .containsOnlyOnce("[AUDIT] BOOKING_CANCELLED | ref=" + reference)
-                .contains("[NOTIFICATION] Payment completed - sending ticket to " + Masked.email(email))
+                .contains("[NOTIFICATION] Payment completed by " + Masked.email(email))
                 .doesNotContain(email);
     }
 

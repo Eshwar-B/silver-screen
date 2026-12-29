@@ -8,7 +8,10 @@ import api from '../services/api';
  */
 class TestServer {
   start() {
-    this.answers = { 'GET /actuator/health/liveness': () => [200, {}] };
+    this.answers = {
+      'GET /actuator/health/liveness': () => [200, {}],
+      'GET /auth/features': () => [200, { emails: true }],
+    };
     this.requests = [];
     api.defaults.adapter = (config) => this.answer(config);
   }

@@ -75,8 +75,8 @@ docker compose up --build
 
 | What | How | Needs |
 |---|---|---|
-| 122 backend tests | `cd backend` and `mvnw.cmd package` (`./mvnw package` on Mac and Linux) | Java 17 or newer |
-| 21 website tests | `cd frontend`, `npm ci` and `npm test` | Node 22 (20.19 also works) |
+| 131 backend tests | `cd backend` and `mvnw.cmd package` (`./mvnw package` on Mac and Linux) | Java 17 or newer |
+| 29 website tests | `cd frontend`, `npm ci` and `npm test` | Node 22 (20.19 also works) |
 | The whole site in Chrome: sign up, hold a seat, pay, download the ticket, cancel | `npm run test:browser` | the running site |
 
 The tests start their own databases, and for one test their own Kafka. [GitHub Actions](.github/workflows/tests.yml) runs all three on every push.
@@ -117,8 +117,8 @@ The full description, with a button to try every request, is at `/swagger-ui.htm
 
 | Who | Requests |
 |---|---|
-| Everyone | `GET /movies` (`?search=`, `?language=`, `?genre=`, `?minRating=`), `/movies/{id}`, `/theatres`, `/shows`, `/screens/{id}/shows/{showId}/seats`; `POST /auth/register`, `/auth/login` |
-| Signed in | `POST /bookings`, `GET /bookings`, `/bookings/{id}`, `/bookings/{id}/history`, `DELETE /bookings/{id}/cancel`, `POST /payments`, `GET` and `PUT /users/me`, `PUT /users/me/password`, `POST /users/me/sign-out-everywhere` |
+| Everyone | `GET /movies` (`?search=`, `?language=`, `?genre=`, `?minRating=`), `/movies/{id}`, `/theatres`, `/shows`, `/screens/{id}/shows/{showId}/seats`; `POST /auth/register`, `/auth/login`, `/auth/forgot-password`, `/auth/reset-password`, `/auth/confirm-email` |
+| Signed in | `POST /bookings`, `GET /bookings`, `/bookings/{id}`, `/bookings/{id}/history`, `DELETE /bookings/{id}/cancel`, `POST /payments`, `GET` and `PUT /users/me`, `PUT /users/me/password`, `POST /users/me/sign-out-everywhere`, `/users/me/confirm-email` |
 | Admin | `POST`, `PUT` and `DELETE` for movies, theatres, screens and shows; `GET /admin/sales?from=&to=` |
 
 Send the token as `Authorization: Bearer ...`. Five wrong passwords for an account mean a wait of 15 minutes.
@@ -133,6 +133,16 @@ Set `MONGODB_URI` to turn it on. MySQL still decides everything about seats and 
 - `booking_history`: when each booking was made, paid and cancelled.
 - On MongoDB Atlas, search also forgives small spelling mistakes. Other MongoDB servers find exact spellings only.
 - When MongoDB is off or down, browsing, title search, booking and payment still work.
+
+---
+
+## ✉️ Emails (optional)
+
+Create a free account at [brevo.com](https://www.brevo.com), verify a sender there, and set `MAIL_API_KEY`, `MAIL_FROM` and `SITE_URL` (the address of the website). Until then the site works without emails and does not offer "Forgot your password?".
+
+- New users get a link to confirm their address. Tickets and refund messages only go to confirmed addresses.
+- A link to choose a new password works once, and for 30 minutes. The page never says whether an account exists.
+- Emails go through Brevo's web API, because Render's free plan blocks the usual mail ports. A failed email is tried three times and never holds up a booking. Those still waiting when the server stops are lost.
 
 ---
 

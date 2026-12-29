@@ -70,6 +70,10 @@ export const wakeServer = () => api.get('/actuator/health/liveness').catch(() =>
 export const authApi = {
   register: (data) => api.post('/auth/register', data),
   login: (data) => api.post('/auth/login', data),
+  features: () => api.get('/auth/features'),
+  forgotPassword: (email) => api.post('/auth/forgot-password', { email }),
+  resetPassword: (data) => api.post('/auth/reset-password', data),
+  confirmEmail: (token) => api.post('/auth/confirm-email', { token }),
 };
 
 // ── Users ─────────────────────────────────────────────────────────────────────
@@ -77,6 +81,7 @@ export const userApi = {
   getProfile: () => api.get('/users/me'),
   rename: (name) => api.put('/users/me', { name }),
   changePassword: (data) => api.put('/users/me/password', data),
+  sendConfirmLink: () => api.post('/users/me/confirm-email'),
   signOutEverywhere: () => api.post('/users/me/sign-out-everywhere'),
 };
 

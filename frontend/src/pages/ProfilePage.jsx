@@ -23,6 +23,7 @@ export default function ProfilePage() {
         : !profile ? <p role="status">Loading your profile…</p> : (
           <>
             <p className="soft">{profile.email}, member since {formatDate(profile.memberSince, { day: 'numeric', month: 'long', year: 'numeric' })}</p>
+            {profile.emailToConfirm && <ConfirmEmail />}
             <div className="admin-layout" style={{ marginTop: 28 }}>
               <div className="form" style={{ gap: 40 }}>
                 <NameForm profile={profile} onSaved={setProfile} />
@@ -33,6 +34,21 @@ export default function ProfilePage() {
           </>
         )}
     </div>
+  );
+}
+
+function ConfirmEmail() {
+  const { send, busy, ...answer } = useSender();
+  return (
+    <section className="form" aria-labelledby="confirm-heading" style={{ marginTop: 28 }}>
+      <h2 className="section-title" id="confirm-heading">Get your tickets by email</h2>
+      <p>First confirm that this address is yours: open the link in the email you get from us.</p>
+      <Answer {...answer} />
+      <button type="button" className="btn btn-outline" style={{ justifySelf: 'start', alignSelf: 'start' }} disabled={busy}
+              onClick={() => send(() => userApi.sendConfirmLink(), 'The link is on its way. Look in your spam folder too.')}>
+        {busy ? 'Sending…' : 'Send me the link'}
+      </button>
+    </section>
   );
 }
 

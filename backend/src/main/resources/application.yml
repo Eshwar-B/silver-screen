@@ -94,6 +94,13 @@ app:
     enabled: ${KAFKA_ENABLED:true}
   redis:
     enabled: ${REDIS_ENABLED:true}
+  # Address of the website, for links in emails
+  site-url: ${SITE_URL:http://localhost:3000}
+  # Tickets, refunds and forgotten passwords by email, through brevo.com. Empty: the site works without emails.
+  # "from" must be a sender that was verified at Brevo.
+  mail:
+    api-key: ${MAIL_API_KEY:}
+    from: ${MAIL_FROM:}
   # Movie details, search by actor and booking history. Empty: the app runs without them.
   mongodb:
     uri: ${MONGODB_URI:}
