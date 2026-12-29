@@ -93,6 +93,8 @@ services:
       REDIS_PORT: 6379
       JWT_SECRET: Ym9va215c2hvdy1zZWNyZXQta2V5LWJvb2tteXNob3ctc2VjcmV0LWtleQ==
       JWT_EXPIRATION_MS: 86400000
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
     ports:
       - "3001:8080"
     healthcheck:

@@ -229,7 +229,7 @@ When you run `docker compose up` or `mvn spring-boot:run`, the application start
 2.  **Database Connection**: Spring reads `application.yml`, connects to MySQL, and triggers **Flyway** to run any pending SQL migration scripts (V1 through V9).
 3.  **Security Initialization**: The `SecurityBeansConfig` and `ApplicationSecurityConfig` initialize the `SecurityFilterChain`, `PasswordEncoder`, and `AuthenticationManager`.
 4.  **Kafka & Redis**: Connection pools to Redis and Kafka are established based on properties.
-5.  **Data Seeding**: The `DataInitializer` class (implementing `CommandLineRunner`) runs. If no users exist, it creates a default Admin user (`admin@example.com`).
+5.  **Data Seeding**: The `DataInitializer` class runs. It creates the admin account from `ADMIN_EMAIL` and `ADMIN_PASSWORD` in `.env`, if they are set and the account does not exist yet.
 6.  **Embedded Server**: Tomcat starts on port 8080.
 
 ---

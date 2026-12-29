@@ -146,7 +146,7 @@ GET    /payments/booking/{id} → payment details
 4. Schedule a Show
 5. Users can now book!
 
-Or use the Admin page in the UI (login as ADMIN role — create manually via DB or seed).
+Or use the Admin page in the UI (log in with the `ADMIN_EMAIL` and `ADMIN_PASSWORD` you set in `.env`; copy `.env.example` to start).
 
 ---
 

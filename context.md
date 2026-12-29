@@ -38,7 +38,7 @@ Frontend (port 3000) → Nginx proxy → Backend API (port 3001/8080)
 - Public: GET `/movies/**`, `/theatres/**`, `/shows/**`, `/screens/**`, `/auth/**`, `/actuator/**`
 - Protected: POST/PUT/DELETE + bookings, payments
 - Admin: POST operations on movies/theatres/shows/screens
-- Demo admin: `admin@example.com` / `REMOVED` (seeded by `DataInitializer.java`)
+- Admin account: created on the first start from `ADMIN_EMAIL` and `ADMIN_PASSWORD` in `.env` (see `.env.example`)
 
 ## Database Schema (Flyway Migrations)
 
