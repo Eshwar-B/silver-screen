@@ -12,6 +12,11 @@ public class userEntity extends baseEntity {
     @Enumerated(EnumType.STRING) @Column(nullable = false, length = 20) private userRoleEnum role;
     @Column(name = "is_active", nullable = false) private Boolean isActive = true;
 
+    /** Raised to end every login of this user. */
+    @Column(name = "token_version", nullable = false) private int tokenVersion;
+
+    public int getTokenVersion() { return tokenVersion; }
+    public void endAllLogins() { tokenVersion++; }
     public Long getId() { return id; }
     public String getName() { return name; }
     public void setName(String name) { this.name = name; }

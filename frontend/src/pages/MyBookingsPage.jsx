@@ -5,7 +5,7 @@ import { CircleCheck, CircleX, Clock } from 'lucide-react';
 import ErrorMessage from '../components/common/ErrorMessage';
 import { bookingApi } from '../services/api';
 import { fetchMyBookings, cancelBooking } from '../store/slices/bookingSlice';
-import { count, formatDate, formatMoney, formatTime, seatNames } from '../utils/helpers';
+import { count, formatDate, formatMoney, formatTime, methodName, seatNames } from '../utils/helpers';
 
 const STATUS = {
   CONFIRMED: { className: 'tag-good', label: 'Confirmed', Icon: CircleCheck },
@@ -16,8 +16,6 @@ const STATUS = {
 };
 
 const REFUNDS = { REFUND_PENDING: 'Your money is on its way back', REFUNDED: 'Refunded (simulated)' };
-
-const PAYMENT_METHODS = { UPI: 'UPI', CARD: 'card', WALLET: 'wallet', NET_BANKING: 'net banking' };
 
 export default function MyBookingsPage() {
   const dispatch = useDispatch();
@@ -108,6 +106,10 @@ function Booking({ booking }) {
         {REFUNDS[booking.paymentStatus] && <p className="soft small" style={{ marginTop: 6 }}>{REFUNDS[booking.paymentStatus]}</p>}
       </div>
       <div className="booking-end">
+        {!asking && booking.bookingStatus === 'CONFIRMED' && <Link to={`/bookings/${booking.id}`} className="btn btn-outline btn-sm">View ticket</Link>}
+        {!asking && booking.bookingStatus === 'INITIATED' && booking.secondsToPay > 0 && (
+          <Link to={`/bookings/${booking.id}`} className="btn btn-primary btn-sm">Pay now</Link>
+        )}
         {canCancel && !asking && (
           <button type="button" className="btn btn-outline btn-sm" onClick={() => setAsking(true)}>Cancel booking</button>
         )}
@@ -142,7 +144,7 @@ function History({ bookingId }) {
 
   const steps = [
     ['Seats held', history.bookedAt],
-    [`Paid by ${PAYMENT_METHODS[history.paymentMethod] || history.paymentMethod}`, history.paidAt],
+    [`Paid by ${methodName(history.paymentMethod)}`, history.paidAt],
     ['Cancelled', history.cancelledAt],
   ].filter(([, time]) => time);
   if (steps.length === 0) return <p className="booking-history">This booking was made before the site kept a history.</p>;

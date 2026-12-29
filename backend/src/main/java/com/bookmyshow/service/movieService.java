@@ -5,8 +5,11 @@ import com.bookmyshow.dto.movieCreateRequestDto;
 import com.bookmyshow.dto.movieResponseDto;
 import com.bookmyshow.entity.movieEntity;
 import com.bookmyshow.entity.movieStatusEnum;
+import com.bookmyshow.entity.showStatusEnum;
 import com.bookmyshow.mongo.MovieDetailsStore;
 import com.bookmyshow.repository.movieRepository;
+import com.bookmyshow.repository.showRepository;
+import com.bookmyshow.util.IndiaTime;
 import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.cache.annotation.Cacheable;
 import org.springframework.http.HttpStatus;
@@ -25,16 +28,47 @@ public class movieService {
     private static final int MAX_SEARCH_LENGTH = 100;
 
     private final movieRepository movieRepository;
+    private final showRepository showRepository;
     private final MovieDetailsStore detailsStore;
 
-    public movieService(movieRepository movieRepository, MovieDetailsStore detailsStore) {
+    public movieService(movieRepository movieRepository, showRepository showRepository, MovieDetailsStore detailsStore) {
         this.movieRepository = movieRepository;
+        this.showRepository = showRepository;
         this.detailsStore = detailsStore;
     }
 
     @CacheEvict(value = "movies", allEntries = true)
     public movieResponseDto create(movieCreateRequestDto request) {
         movieEntity movie = new movieEntity();
+        movie.setActive(true);
+        MovieDetails details = request.getDetails() != null ? request.getDetails() : new MovieDetails(null, null, null);
+        return save(movie, request, details);
+    }
+
+    @CacheEvict(value = "movies", allEntries = true)
+    public movieResponseDto update(Long id, movieCreateRequestDto request) {
+        movieEntity movie = find(id);
+        MovieDetails details = request.getDetails() != null ? request.getDetails()
+                : detailsStore.find(id).orElse(null);
+        return save(movie, request, details);
+    }
+
+    /** Hides the movie. Old bookings and tickets still show it. */
+    @CacheEvict(value = "movies", allEntries = true)
+    public void remove(Long id) {
+        movieEntity movie = find(id);
+        long planned = showRepository.countByMovieIdAndStatusAndShowEndTimeAfter(id, showStatusEnum.SCHEDULED, IndiaTime.now());
+        if (planned > 0) throw showService.stillPlanned("movie", planned);
+        movie.setActive(false);
+        movieRepository.save(movie);
+    }
+
+    private movieEntity find(Long id) {
+        return movieRepository.findById(id)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Movie not found"));
+    }
+
+    private movieResponseDto save(movieEntity movie, movieCreateRequestDto request, MovieDetails details) {
         movie.setTitle(request.getTitle());
         movie.setDescription(request.getDescription());
         movie.setDurationMinutes(request.getDurationMinutes());
@@ -45,10 +79,8 @@ public class movieService {
         movie.setReleaseDate(request.getReleaseDate());
         movie.setPosterUrl(request.getPosterUrl());
         movie.setStatus(request.getStatus() != null ? request.getStatus() : movieStatusEnum.NOW_SHOWING);
-        movie.setActive(true);
         movieResponseDto saved = toDto(movieRepository.save(movie));
-        MovieDetails details = request.getDetails() != null ? request.getDetails() : new MovieDetails(null, null, null);
-        saved.setDetails(detailsStore.save(saved.getId(), saved.getTitle(), details).orElse(null));
+        if (details != null) saved.setDetails(detailsStore.save(saved.getId(), saved.getTitle(), details).orElse(null));
         return saved;
     }
 
@@ -59,8 +91,7 @@ public class movieService {
 
     
     public movieResponseDto getById(Long id) {
-        movieEntity movie = movieRepository.findById(id)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Movie not found"));
+        movieEntity movie = find(id);
         movieResponseDto dto = toDto(movie);
         dto.setDetails(detailsStore.find(id).orElse(null));
         return dto;

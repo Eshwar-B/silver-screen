@@ -12,7 +12,9 @@ import com.bookmyshow.repository.bookingRepository;
 import com.bookmyshow.repository.bookingSeatRepository;
 import com.bookmyshow.repository.paymentRepository;
 import com.bookmyshow.repository.showSeatInventoryRepository;
+import org.springframework.dao.ConcurrencyFailureException;
 import org.springframework.http.HttpStatus;
+import org.springframework.retry.annotation.Retryable;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
@@ -82,6 +84,7 @@ public class PaymentRecords {
 
     /** Confirms the booking. Empty if its seats were lost meanwhile: the money then goes back. */
     @Transactional
+    @Retryable(retryFor = ConcurrencyFailureException.class) // the money is taken, so this must be saved
     public Optional<paymentResponseDto> succeeded(Long bookingId, String transactionReference) {
         bookingEntity booking = bookings.findForUpdate(bookingId).orElseThrow();
         paymentEntity payment = payments.findByBookingId(bookingId).orElseThrow();

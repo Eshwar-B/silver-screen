@@ -60,6 +60,10 @@ public class DemoShowService {
         if (over.isEmpty()) return;
         Set<Long> booked = bookings.findBookedShowIds();
         for (showEntity show : over) {
+            if (!show.getMovie().getActive() || !show.getScreen().getActive()) { // removed by the admin
+                show.setStatus(showStatusEnum.COMPLETED);
+                continue;
+            }
             LocalDateTime start = nextStart(show.getShowStartTime(), now);
             if (booked.contains(show.getId())) {
                 // People see this show in My bookings, so it keeps its date and a copy takes its place

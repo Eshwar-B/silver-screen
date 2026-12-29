@@ -22,6 +22,8 @@ public class bookingResponseDto {
     /** Null while nobody has tried to pay. */
     private paymentStatusEnum paymentStatus;
     private LocalDateTime bookedAt;
+    /** How long the seats are still held. Null when the booking cannot be paid for any more. */
+    private Long secondsToPay;
 
     public static class SeatInfoDto {
         private Long seatId;
@@ -66,6 +68,9 @@ public class bookingResponseDto {
     public paymentStatusEnum getPaymentStatus() { return paymentStatus; }
     public void setPaymentStatus(paymentStatusEnum paymentStatus) { this.paymentStatus = paymentStatus; }
     public void setBookingStatus(bookingStatusEnum bookingStatus) { this.bookingStatus = bookingStatus; }
+    public Long getSecondsToPay() { return secondsToPay; }
+    public void setSecondsToPay(Long secondsToPay) { this.secondsToPay = secondsToPay; }
+
     public LocalDateTime getBookedAt() { return bookedAt; }
     public void setBookedAt(LocalDateTime bookedAt) { this.bookedAt = bookedAt; }
 }

@@ -1,17 +1,19 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { Search } from 'lucide-react';
+import CityPicker from '../components/common/CityPicker';
 import ErrorMessage from '../components/common/ErrorMessage';
 import Poster from '../components/common/Poster';
 import { movieApi, showApi } from '../services/api';
 import { count, formatDate, formatDuration, formatTime } from '../utils/helpers';
+import { useCity } from '../utils/useCity';
 
 const dayOf = (show) => show.showStartTime.slice(0, 10);
 
 /** Every movie that has shows, with its next day of showtimes. */
 export default function ShowsPage() {
   const [movies, setMovies] = useState([]);
-  const [showsMap, setShowsMap] = useState({});
+  const [shows, setShows] = useState([]);
   const [loading, setLoading] = useState(true);
   const [failed, setFailed] = useState(false);
   const [search, setSearch] = useState('');
@@ -21,10 +23,8 @@ export default function ShowsPage() {
     const load = async () => {
       try {
         const [{ data: allMovies }, { data: allShows }] = await Promise.all([movieApi.getAll(), showApi.getAll()]);
-        const byMovie = {};
-        allShows.forEach(show => { (byMovie[show.movieId] ||= []).push(show); }); // already sorted by time
         setMovies(allMovies);
-        setShowsMap(byMovie);
+        setShows(allShows); // already sorted by time
       } catch {
         setFailed(true);
       } finally {
@@ -33,6 +33,13 @@ export default function ShowsPage() {
     };
     load();
   }, []);
+
+  const { city, cities, setCity } = useCity(shows);
+  const showsMap = useMemo(() => {
+    const byMovie = {};
+    shows.filter(s => !city || s.city === city).forEach(show => { (byMovie[show.movieId] ||= []).push(show); });
+    return byMovie;
+  }, [shows, city]);
 
   const languages = [...new Set(movies.map(m => m.language).filter(Boolean))];
   const found = movies.filter(m => showsMap[m.id]?.length > 0
@@ -49,6 +56,7 @@ export default function ShowsPage() {
             <input className="input" type="search" style={{ minHeight: 48, borderWidth: 1.5 }} placeholder="Search by movie name" aria-label="Search by movie name"
                    value={search} onChange={e => setSearch(e.target.value)} />
           </div>
+          <CityPicker city={city} cities={cities} setCity={setCity} />
           <select className="input" style={{ width: 'auto' }} aria-label="Language" value={language} onChange={e => setLanguage(e.target.value)}>
             <option value="">All languages</option>
             {languages.map(l => <option key={l} value={l}>{l}</option>)}

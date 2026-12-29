@@ -1,5 +1,6 @@
 package com.bookmyshow.controller;
 
+import com.bookmyshow.dto.ScreenNameDto;
 import com.bookmyshow.dto.screenCreateRequestDto;
 import com.bookmyshow.dto.screenResponseDto;
 import com.bookmyshow.dto.seatAvailabilityDto;
@@ -29,6 +30,18 @@ public class screenController {
     @GetMapping
     public List<screenResponseDto> getByTheatre(@RequestParam Long theatreId) {
         return screenService.getByTheatre(theatreId);
+    }
+
+    /** Only the name: the seats are already made, and people may have booked them. */
+    @PutMapping("/{id}")
+    public screenResponseDto rename(@PathVariable Long id, @Valid @RequestBody ScreenNameDto request) {
+        return screenService.rename(id, request.name());
+    }
+
+    @DeleteMapping("/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void remove(@PathVariable Long id) {
+        screenService.remove(id);
     }
 
     @GetMapping("/{screenId}/shows/{showId}/seats")

@@ -1,13 +1,15 @@
 import { createSlice, createAsyncThunk } from '@reduxjs/toolkit';
 import { authApi } from '../../services/api';
 
+function remember({ token, ...user }) {
+  localStorage.setItem('token', token);
+  localStorage.setItem('user', JSON.stringify(user));
+  return { token, user };
+}
+
 export const loginUser = createAsyncThunk('auth/login', async (credentials, { rejectWithValue }) => {
   try {
-    const response = await authApi.login(credentials);
-    const { token, ...user } = response.data;
-    localStorage.setItem('token', token);
-    localStorage.setItem('user', JSON.stringify(user));
-    return { token, user };
+    return remember((await authApi.login(credentials)).data);
   } catch (err) {
     return rejectWithValue(err.response?.data?.message || 'Login failed');
   }
@@ -15,11 +17,7 @@ export const loginUser = createAsyncThunk('auth/login', async (credentials, { re
 
 export const registerUser = createAsyncThunk('auth/register', async (data, { rejectWithValue }) => {
   try {
-    const response = await authApi.register(data);
-    const { token, ...user } = response.data;
-    localStorage.setItem('token', token);
-    localStorage.setItem('user', JSON.stringify(user));
-    return { token, user };
+    return remember((await authApi.register(data)).data);
   } catch (err) {
     return rejectWithValue(err.response?.data?.message || 'Registration failed');
   }
@@ -36,6 +34,8 @@ const authSlice = createSlice({
     error: null,
   },
   reducers: {
+    /** The server gave this device a new login, after a password change. */
+    signedIn: (state, action) => { Object.assign(state, remember(action.payload)); },
     logout: (state) => {
       state.user = null;
       state.token = null;
@@ -69,5 +69,5 @@ const authSlice = createSlice({
   },
 });
 
-export const { logout, clearError } = authSlice.actions;
+export const { logout, signedIn, clearError } = authSlice.actions;
 export default authSlice.reducer;

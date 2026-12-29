@@ -31,16 +31,12 @@ public class RedisConfig {
     public static final String CACHE_SHOWS     = "shows";
 
     @Bean
-    public ObjectMapper redisObjectMapper() {
+    public GenericJackson2JsonRedisSerializer jacksonSerializer() {
+        // Not a bean of its own: that would replace the JSON settings of the whole API
         ObjectMapper mapper = new ObjectMapper();
         mapper.registerModule(new JavaTimeModule());
         mapper.disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS);
-        return mapper;
-    }
-
-    @Bean
-    public GenericJackson2JsonRedisSerializer jacksonSerializer(ObjectMapper redisObjectMapper) {
-        return new GenericJackson2JsonRedisSerializer(redisObjectMapper);
+        return new GenericJackson2JsonRedisSerializer(mapper);
     }
 
     @Bean

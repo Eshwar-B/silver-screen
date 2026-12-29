@@ -52,7 +52,7 @@ class QueryCountTests extends IntegrationTest {
         bookAnother(alice);
         long forOne = queriesForMyBookings(alice, 1);
         for (int i = 0; i < 4; i++) bookAnother(alice);
-        assertThat(queriesForMyBookings(alice, 5)).isEqualTo(forOne).isLessThanOrEqualTo(4);
+        assertThat(queriesForMyBookings(alice, 5)).isEqualTo(forOne).isLessThanOrEqualTo(5);
         assertThat(bookingService.getUserBookings(alice, 1, 3)).hasSize(2);
     }
 

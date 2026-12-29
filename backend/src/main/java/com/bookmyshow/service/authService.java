@@ -7,11 +7,9 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.authentication.*;
-import org.springframework.security.core.userdetails.User;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
-import java.util.*;
 @Service
 public class authService {
     private static final Logger log = LoggerFactory.getLogger(authService.class);
@@ -31,22 +29,19 @@ public class authService {
         user.setRole(userRoleEnum.USER); user.setIsActive(true);
         userEntity saved=userRepository.save(user);
         log.info("New user registered: id={}", saved.getId());
-        User su=new User(saved.getEmail(),saved.getPassword(),List.of());
-        String token=jwtService.generateToken(su,Map.of("role",saved.getRole().name(),"userId",saved.getId()));
-        return buildResponse(token,saved);
+        return loggedIn(saved);
     }
     public authResponseDto login(loginRequestDto req){
         authenticationManager.authenticate(new UsernamePasswordAuthenticationToken(req.getEmail(),req.getPassword()));
         userEntity user=userRepository.findByEmail(req.getEmail())
                 .orElseThrow(()->new ResponseStatusException(HttpStatus.NOT_FOUND,"User not found"));
         log.info("User logged in: id={}", user.getId());
-        User su=new User(user.getEmail(),user.getPassword(),List.of());
-        String token=jwtService.generateToken(su,Map.of("role",user.getRole().name(),"userId",user.getId()));
-        return buildResponse(token,user);
+        return loggedIn(user);
     }
-    private authResponseDto buildResponse(String token, userEntity user){
+    /** A new login for this user. */
+    authResponseDto loggedIn(userEntity user){
         authResponseDto r=new authResponseDto();
-        r.setToken(token); r.setTokenType("Bearer");
+        r.setToken(jwtService.generateToken(user)); r.setTokenType("Bearer");
         r.setUserId(user.getId()); r.setEmail(user.getEmail()); r.setRole(user.getRole().name());
         return r;
     }

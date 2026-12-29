@@ -75,6 +75,9 @@ export const authApi = {
 // ── Users ─────────────────────────────────────────────────────────────────────
 export const userApi = {
   getProfile: () => api.get('/users/me'),
+  rename: (name) => api.put('/users/me', { name }),
+  changePassword: (data) => api.put('/users/me/password', data),
+  signOutEverywhere: () => api.post('/users/me/sign-out-everywhere'),
 };
 
 // ── Movies ────────────────────────────────────────────────────────────────────
@@ -83,13 +86,16 @@ export const movieApi = {
   getById: (id) => api.get(`/movies/${id}`),
   search: (text) => api.get('/movies', { params: { search: text } }),
   create: (data) => api.post('/movies', data),
+  update: (id, data) => api.put(`/movies/${id}`, data),
+  remove: (id) => api.delete(`/movies/${id}`),
 };
 
 // ── Theatres ──────────────────────────────────────────────────────────────────
 export const theatreApi = {
-  getByCity: (city) => api.get(`/theatres?city=${city}`),
-  getById: (id) => api.get(`/theatres/${id}`),
+  getAll: () => api.get('/theatres'),
   create: (data) => api.post('/theatres', data),
+  update: (id, data) => api.put(`/theatres/${id}`, data),
+  remove: (id) => api.delete(`/theatres/${id}`),
 };
 
 // ── Shows ─────────────────────────────────────────────────────────────────────
@@ -98,6 +104,8 @@ export const showApi = {
   getByMovie: (movieId) => api.get(`/shows?movieId=${movieId}`),
   getById: (id) => api.get(`/shows/${id}`),
   create: (data) => api.post('/shows', data),
+  update: (id, data) => api.put(`/shows/${id}`, data),
+  cancel: (id) => api.delete(`/shows/${id}`),
 };
 
 // ── Screens & Seats ───────────────────────────────────────────────────────────
@@ -106,6 +114,13 @@ export const screenApi = {
   getSeatAvailability: (screenId, showId) =>
     api.get(`/screens/${screenId}/shows/${showId}/seats`),
   create: (data) => api.post('/screens', data),
+  rename: (id, name) => api.put(`/screens/${id}`, { name }),
+  remove: (id) => api.delete(`/screens/${id}`),
+};
+
+// ── Reports ───────────────────────────────────────────────────────────────────
+export const reportApi = {
+  sales: (days) => api.get('/admin/sales', { params: days }),
 };
 
 // ── Bookings ──────────────────────────────────────────────────────────────────

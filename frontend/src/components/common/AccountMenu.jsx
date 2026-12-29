@@ -76,6 +76,9 @@ export default function AccountMenu({ user }) {
           <Link to="/my-bookings" className="btn btn-primary btn-wide" onClick={() => setOpen(false)}>
             View my bookings
           </Link>
+          <Link to="/profile" className="btn btn-outline btn-wide" style={{ marginTop: 10 }} onClick={() => setOpen(false)}>
+            Change name or password
+          </Link>
         </div>
       )}
     </div>

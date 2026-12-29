@@ -30,7 +30,7 @@ class ErrorCodeTests extends IntegrationTest {
 
     @Test
     void missingParameter() throws Exception {
-        answers(get("/theatres"), 400);
+        answers(get("/screens"), 400);
     }
 
     @Test

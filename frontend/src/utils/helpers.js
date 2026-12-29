@@ -19,5 +19,8 @@ export const formatTime = (dateTime) =>
 /** "F1, F2" */
 export const seatNames = (seats) => (seats || []).map(s => `${s.seatRow}${s.seatNumber}`).join(', ');
 
+const PAYMENT_METHODS = { UPI: 'UPI', CARD: 'card', WALLET: 'wallet', NET_BANKING: 'net banking' };
+export const methodName = (key) => PAYMENT_METHODS[key] || key;
+
 /** (2, 'seat') → "2 seats" */
 export const count = (number, word) => `${number} ${word}${number === 1 ? '' : 's'}`;

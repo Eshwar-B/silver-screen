@@ -57,9 +57,9 @@ public class applicationSecurityConfig {
                         // Public read access
                         .requestMatchers(HttpMethod.GET, "/movies/**", "/theatres/**", "/shows/**",
                                 "/screens/**").permitAll()
-                        // Admin-only write access
-                        .requestMatchers(HttpMethod.POST, "/movies/**", "/theatres/**", "/shows/**",
-                                "/screens/**").hasRole("ADMIN")
+                        // Everything else there (adding, changing, removing) and the reports: admin only
+                        .requestMatchers("/movies/**", "/theatres/**", "/shows/**",
+                                "/screens/**", "/admin/**").hasRole("ADMIN")
                         // Only the endpoints listed in management.endpoints.web.exposure.include
                         .requestMatchers(EndpointRequest.toAnyEndpoint().excludingLinks()).permitAll()
                         // Everything else requires auth

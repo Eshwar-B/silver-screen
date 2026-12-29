@@ -32,4 +32,11 @@ public class movieController {
 
     @GetMapping("/{id}")
     public movieResponseDto getById(@PathVariable Long id){return movieService.getById(id);}
+
+    /** Replaces every field. Without "details" the saved cast and directors stay. */
+    @PutMapping("/{id}")
+    public movieResponseDto update(@PathVariable Long id, @Valid @RequestBody movieCreateRequestDto req){return movieService.update(id,req);}
+
+    @DeleteMapping("/{id}") @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void remove(@PathVariable Long id){movieService.remove(id);}
 }

@@ -9,6 +9,7 @@ import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import java.time.LocalDateTime;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
@@ -20,6 +21,14 @@ public interface bookingRepository extends JpaRepository<bookingEntity, Long> {
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select b from bookingEntity b where b.id = :id")
     Optional<bookingEntity> findForUpdate(Long id);
+    /** The show's bookings that are paid or can still be paid. Locked, so a payment waits or has already ended. */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select b from bookingEntity b where b.show.id = :showId and b.bookingStatus in"
+            + " (com.bookmyshow.entity.bookingStatusEnum.INITIATED, com.bookmyshow.entity.bookingStatusEnum.CONFIRMED) order by b.id")
+    List<bookingEntity> findOpenForUpdate(Long showId);
+
+    boolean existsByShowIdAndBookingStatusIn(Long showId, Collection<bookingStatusEnum> statuses);
+
     @Modifying
     @Query("update bookingEntity b set b.bookingStatus = com.bookmyshow.entity.bookingStatusEnum.EXPIRED, b.updatedAt = :now"
             + " where b.bookingStatus = com.bookmyshow.entity.bookingStatusEnum.INITIATED and b.bookedAt < :before"

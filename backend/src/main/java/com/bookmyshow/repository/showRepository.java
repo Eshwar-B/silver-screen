@@ -10,6 +10,15 @@ public interface showRepository extends JpaRepository<showEntity, Long> {
     List<showEntity> findByMovieIdAndShowStartTimeAfterAndStatusOrderByShowStartTime(Long movieId, LocalDateTime after, showStatusEnum status);
     @EntityGraph(attributePaths = {"movie", "screen.theatre"})
     List<showEntity> findByShowStartTimeAfterAndStatusOrderByShowStartTime(LocalDateTime after, showStatusEnum status);
-    boolean existsByScreenIdAndStatusAndShowStartTimeBeforeAndShowEndTimeAfter(Long screenId, showStatusEnum status, LocalDateTime end, LocalDateTime start);
+    /** "except" is the show that is being changed, or 0 for a new one. */
+    boolean existsByScreenIdAndStatusAndIdNotAndShowStartTimeBeforeAndShowEndTimeAfter(
+            Long screenId, showStatusEnum status, Long except, LocalDateTime end, LocalDateTime start);
+
+    /** Shows that are still to come or running now. */
+    long countByMovieIdAndStatusAndShowEndTimeAfter(Long movieId, showStatusEnum status, LocalDateTime now);
+
+    long countByScreenIdAndStatusAndShowEndTimeAfter(Long screenId, showStatusEnum status, LocalDateTime now);
+
+    long countByScreenTheatreIdAndStatusAndShowEndTimeAfter(Long theatreId, showStatusEnum status, LocalDateTime now);
     List<showEntity> findByStatusAndShowEndTimeBefore(showStatusEnum status, LocalDateTime time);
 }

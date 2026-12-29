@@ -27,9 +27,11 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.math.BigDecimal;
+import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -198,7 +200,9 @@ public class bookingService {
                 LocalDateTime.now()
         ));
 
-        return toDto(savedBooking, show, seats);
+        bookingResponseDto response = toDto(savedBooking, show, seats);
+        response.setSecondsToPay(SEAT_LOCK_MINUTES * 60L);
+        return response;
     }
 
     @Transactional
@@ -213,7 +217,13 @@ public class bookingService {
         switch (booking.getBookingStatus()) {
             case CANCELLED -> throw new ResponseStatusException(HttpStatus.CONFLICT, "This booking is already cancelled");
             case EXPIRED, FAILED -> throw new ResponseStatusException(HttpStatus.CONFLICT, "This booking is already closed");
-            case CONFIRMED -> refund(booking);
+            case CONFIRMED -> {
+                if (IndiaTime.now().isAfter(booking.getShow().getShowStartTime().minusHours(REFUND_HOURS))) {
+                    throw new ResponseStatusException(HttpStatus.CONFLICT,
+                            "A paid booking can be cancelled until " + REFUND_HOURS + " hours before the show");
+                }
+                refund(booking);
+            }
             case INITIATED -> { }
         }
 
@@ -228,26 +238,52 @@ public class bookingService {
                     });
         }
 
-        booking.setBookingStatus(bookingStatusEnum.CANCELLED);
-        bookingRepository.save(booking);
-
-        eventProducer.publishBookingCancelled(new BookingCancelledEvent(
-                booking.getId(), booking.getBookingReference(),
-                booking.getUser().getEmail(), booking.getUser().getName(), LocalDateTime.now()
-        ));
-
-        log.info("Booking cancelled: ref={}", booking.getBookingReference());
+        markCancelled(booking);
         showEntity show = booking.getShow();
         List<seatEntity> seats = bookingSeats.stream().map(bookingSeatEntity::getSeat).toList();
         return toDto(booking, show, seats);
     }
 
+    /**
+     * Cancels a show and all its bookings, and returns how many there were. Paid ones are refunded, whatever the
+     * time. A booking made at the same moment either gets cancelled here or finds the show closed.
+     */
+    @Transactional
+    @Retryable(retryFor = ConcurrencyFailureException.class, maxAttempts = 3, backoff = @Backoff(delay = 200, multiplier = 2))
+    public int cancelShow(Long showId) {
+        bookingRepository.findOpenForUpdate(showId); // same order as a payment: first the booking, then its seats
+        inventoryRepository.releaseAll(showId, LocalDateTime.now());
+        List<bookingEntity> open = bookingRepository.findOpenForUpdate(showId);
+
+        showEntity show = showRepository.findById(showId)
+                .orElseThrow(() -> new ResourceNotFoundException("Show not found: " + showId));
+        if (show.getStatus() != showStatusEnum.SCHEDULED) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "This show is already closed");
+        }
+        if (!show.getShowStartTime().isAfter(IndiaTime.now())) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "This show has already started");
+        }
+        show.setStatus(showStatusEnum.CANCELLED);
+        open.forEach(booking -> {
+            refund(booking);
+            markCancelled(booking);
+        });
+        log.info("Show {} cancelled with {} bookings", showId, open.size());
+        return open.size();
+    }
+
+    private void markCancelled(bookingEntity booking) {
+        booking.setBookingStatus(bookingStatusEnum.CANCELLED);
+        bookingRepository.save(booking);
+        eventProducer.publishBookingCancelled(new BookingCancelledEvent(
+                booking.getId(), booking.getBookingReference(),
+                booking.getUser().getEmail(), booking.getUser().getName(), LocalDateTime.now()
+        ));
+        log.info("Booking cancelled: ref={}", booking.getBookingReference());
+    }
+
     /** RefundService sends the money back once the cancellation is saved. */
     private void refund(bookingEntity booking) {
-        if (IndiaTime.now().isAfter(booking.getShow().getShowStartTime().minusHours(REFUND_HOURS))) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT,
-                    "A paid booking can be cancelled until " + REFUND_HOURS + " hours before the show");
-        }
         paymentRepository.findByBookingId(booking.getId())
                 .filter(payment -> payment.getPaymentStatus() == paymentStatusEnum.SUCCESS)
                 .ifPresent(payment -> payment.setPaymentStatus(paymentStatusEnum.REFUND_PENDING));
@@ -265,9 +301,11 @@ public class bookingService {
                         Collectors.mapping(bookingSeatEntity::getSeat, Collectors.toList())));
         Map<Long, paymentStatusEnum> payments = paymentRepository.findByBookingIdIn(ids).stream()
                 .collect(Collectors.toMap(p -> p.getBooking().getId(), paymentEntity::getPaymentStatus));
+        Map<Long, Long> secondsLeft = secondsToPay(bookings);
         return bookings.stream().map(booking -> {
             bookingResponseDto dto = toDto(booking, booking.getShow(), seats.getOrDefault(booking.getId(), List.of()));
             dto.setPaymentStatus(payments.get(booking.getId()));
+            dto.setSecondsToPay(secondsLeft.get(booking.getId()));
             return dto;
         }).toList();
     }
@@ -282,7 +320,22 @@ public class bookingService {
         List<bookingSeatEntity> bookingSeats = bookingSeatRepository.findByBookingId(bookingId);
         bookingResponseDto dto = toDto(booking, booking.getShow(), bookingSeats.stream().map(bookingSeatEntity::getSeat).toList());
         paymentRepository.findByBookingId(bookingId).ifPresent(payment -> dto.setPaymentStatus(payment.getPaymentStatus()));
+        dto.setSecondsToPay(secondsToPay(List.of(booking)).get(bookingId));
         return dto;
+    }
+
+    /** The website counts down from this. Seconds, because the visitor's clock may be wrong. */
+    private Map<Long, Long> secondsToPay(List<bookingEntity> bookings) {
+        List<bookingEntity> unpaid = bookings.stream().filter(b -> b.getBookingStatus() == bookingStatusEnum.INITIATED).toList();
+        if (unpaid.isEmpty()) return Map.of();
+        Map<Long, Long> seconds = new HashMap<>();
+        for (Object[] hold : inventoryRepository.findHoldEnds(
+                unpaid.stream().map(b -> b.getShow().getId()).collect(Collectors.toSet()),
+                unpaid.stream().map(bookingEntity::getId).toList())) {
+            long left = Duration.between(LocalDateTime.now(), (LocalDateTime) hold[1]).toSeconds();
+            if (left > 0) seconds.put((Long) hold[0], left);
+        }
+        return seconds;
     }
 
     private BigDecimal calculateSeatPrice(BigDecimal basePrice, seatTypeEnum type) {

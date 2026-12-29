@@ -1,13 +1,14 @@
-import React, { useEffect, useState, useMemo } from 'react';
+import React, { useCallback, useEffect, useState, useMemo } from 'react';
 import { Link, useParams, useLocation, useNavigate } from 'react-router-dom';
 import { useDispatch, useSelector } from 'react-redux';
 import BackButton from '../components/common/BackButton';
 import ErrorMessage from '../components/common/ErrorMessage';
 import { toggleSeat, clearSelectedSeats, clearCurrent, initiateBooking } from '../store/slices/bookingSlice';
-import { screenApi } from '../services/api';
+import { screenApi, showApi } from '../services/api';
 import { count, formatDate, formatMoney, formatTime, seatNames } from '../utils/helpers';
 
 const MAX_SEATS = 10; // the same limit as the server's
+const REFRESH_EVERY = 8000; // the seat map shows what others take or give back
 
 // The same price rule as the server's
 const SEAT_TYPES = {
@@ -19,7 +20,7 @@ const SEAT_TYPES = {
 const SEAT_LOOKS = {
   AVAILABLE: { className: '', label: 'Available' },
   SELECTED:  { className: 'is-selected', label: 'Your choice' },
-  LOCKED:    { className: 'is-held', label: 'Held by someone else' },
+  LOCKED:    { className: 'is-held', label: 'On hold' },
   BOOKED:    { className: 'is-sold', label: 'Sold' },
 };
 
@@ -29,22 +30,58 @@ export default function SeatSelectionPage() {
   const navigate = useNavigate();
   const dispatch = useDispatch();
   const { selectedSeats, loading, error } = useSelector(s => s.booking);
-  const { show, movie } = location.state || {};
+  const movie = location.state?.movie;
+  const [show, setShow] = useState(location.state?.show);
 
   const [seats, setSeats] = useState([]);
   const [seatsLoading, setSeatsLoading] = useState(true);
   const [seatsFailed, setSeatsFailed] = useState(false);
+  const [showFailed, setShowFailed] = useState(false);
+  const [taken, setTaken] = useState([]); // seats the visitor chose, but someone else got
 
   useEffect(() => {
     dispatch(clearSelectedSeats());
     dispatch(clearCurrent()); // forget the previous booking and its ticket
-    if (show?.screenId) {
-      screenApi.getSeatAvailability(show.screenId, showId)
-        .then(r => setSeats(r.data))
-        .catch(() => setSeatsFailed(true))
-        .finally(() => setSeatsLoading(false));
-    }
-  }, [showId, show, dispatch]);
+  }, [showId, dispatch]);
+
+  // Without a click on a showtime, for example after opening a shared link
+  useEffect(() => {
+    if (!show) showApi.getById(showId).then(r => setShow(r.data), () => setShowFailed(true));
+  }, [show, showId]);
+
+  const screenId = show?.screenId;
+  const loadSeats = useCallback(() => screenApi.getSeatAvailability(screenId, showId), [screenId, showId]);
+
+  useEffect(() => {
+    if (!screenId) return undefined;
+    let outdated = false;
+    let timer;
+    const refresh = async () => {
+      if (!document.hidden) {
+        try {
+          const { data } = await loadSeats();
+          if (outdated) return;
+          setSeats(data);
+          setSeatsFailed(false);
+        } catch {
+          // The seats on the screen stay; only the first load has nothing to show
+          if (!outdated) setSeats(old => { if (old.length === 0) setSeatsFailed(true); return old; });
+        }
+        if (!outdated) setSeatsLoading(false);
+      }
+      if (!outdated) timer = setTimeout(refresh, REFRESH_EVERY);
+    };
+    refresh();
+    return () => { outdated = true; clearTimeout(timer); };
+  }, [screenId, loadSeats]);
+
+  // Give up chosen seats that someone else got in the meantime
+  useEffect(() => {
+    const lost = seats.filter(s => s.status !== 'AVAILABLE' && selectedSeats.includes(s.seatId));
+    if (lost.length === 0 || loading) return;
+    lost.forEach(s => dispatch(toggleSeat(s.seatId)));
+    setTaken(lost);
+  }, [seats, selectedSeats, loading, dispatch]);
 
   // [['A', [seat, seat, …]], ['B', …], …]
   const rows = useMemo(() => {
@@ -62,10 +99,11 @@ export default function SeatSelectionPage() {
   const isFull = selectedSeats.length >= MAX_SEATS;
   const longestRow = Math.max(1, ...rows.map(([, rowSeats]) => rowSeats.length));
 
+  if (!show && !showFailed) return <p className="page" role="status">Loading the show…</p>;
   if (!show) return (
     <div className="page empty">
-      <h1 className="headline">Pick a showtime first</h1>
-      <p>Seats belong to one show, so choose the movie and time before the seats.</p>
+      <h1 className="headline">This show cannot be booked</h1>
+      <p>It may have started already, or it was cancelled. Choose another time for the movie.</p>
       <Link to="/movies" className="btn btn-primary">See all movies</Link>
     </div>
   );
@@ -74,14 +112,16 @@ export default function SeatSelectionPage() {
     if (selectedSeats.length === 0) return;
     const result = await dispatch(initiateBooking({ showId: parseInt(showId), seatIds: selectedSeats }));
     if (initiateBooking.fulfilled.match(result)) {
-      navigate('/booking/confirm', { state: { booking: result.payload, show, movie } });
+      navigate(`/bookings/${result.payload.id}`, { state: { movie } });
+    } else {
+      loadSeats().then(r => setSeats(r.data), () => {}); // show who was faster
     }
   };
 
   return (
     <div className="page has-pay-bar">
       <BackButton />
-      <h1 className="headline">{movie?.title || 'Choose your seats'}</h1>
+      <h1 className="headline">{show.movieTitle}</h1>
       <p style={{ marginTop: 8 }}>
         {show.theatreName}, {show.screenName}
         <br />
@@ -120,7 +160,7 @@ export default function SeatSelectionPage() {
                         <React.Fragment key={seat.seatId}>
                           {idx === Math.floor(rowSeats.length / 2) && <div className="seat-aisle" />}
                           <Seat seat={seat} price={priceOf(seat)} selected={selectedSeats.includes(seat.seatId)} isFull={isFull}
-                                onToggle={() => dispatch(toggleSeat(seat.seatId))} />
+                                onToggle={() => { setTaken([]); dispatch(toggleSeat(seat.seatId)); }} />
                         </React.Fragment>
                       ))}
                     </div>
@@ -142,7 +182,12 @@ export default function SeatSelectionPage() {
         <button type="button" className="btn btn-primary btn-lg" onClick={handleBook} disabled={chosen.length === 0 || loading}>
           {loading ? 'Holding your seats…' : 'Continue to payment'}
         </button>
-        {error && <div style={{ flexBasis: '100%' }}><ErrorMessage>{error}</ErrorMessage></div>}
+        {taken.length > 0 && (
+          <div style={{ flexBasis: '100%' }}>
+            <ErrorMessage>Someone else just took {seatNames(taken)}. Please choose {taken.length === 1 ? 'another seat' : 'other seats'}.</ErrorMessage>
+          </div>
+        )}
+        {error && taken.length === 0 && <div style={{ flexBasis: '100%' }}><ErrorMessage>{error}</ErrorMessage></div>}
       </div>
     </div>
   );

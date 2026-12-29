@@ -3,12 +3,14 @@ import { Link, useParams, useNavigate } from 'react-router-dom';
 import { useDispatch, useSelector } from 'react-redux';
 import { Play } from 'lucide-react';
 import BackButton from '../components/common/BackButton';
+import CityPicker from '../components/common/CityPicker';
 import ErrorMessage from '../components/common/ErrorMessage';
 import Poster from '../components/common/Poster';
 import Rating from '../components/common/Rating';
 import { fetchMovieById } from '../store/slices/movieSlice';
 import { showApi } from '../services/api';
 import { formatDate, formatDuration, formatMoney, formatTime } from '../utils/helpers';
+import { useCity } from '../utils/useCity';
 
 const dayOf = (show) => show.showStartTime.slice(0, 10);
 
@@ -17,7 +19,7 @@ export default function MovieDetailPage() {
   const dispatch = useDispatch();
   const navigate = useNavigate();
   const { selected: movie, loading } = useSelector(s => s.movies);
-  const [shows, setShows] = useState([]);
+  const [allShows, setAllShows] = useState([]);
   const [showsLoading, setShowsLoading] = useState(false);
   const [showsFailed, setShowsFailed] = useState(false);
   const [chosenDay, setChosenDay] = useState(null);
@@ -29,10 +31,13 @@ export default function MovieDetailPage() {
     setShowsLoading(true);
     setShowsFailed(false);
     showApi.getByMovie(id)
-      .then(r => setShows([...r.data].sort((a, b) => a.showStartTime.localeCompare(b.showStartTime))))
+      .then(r => setAllShows([...r.data].sort((a, b) => a.showStartTime.localeCompare(b.showStartTime))))
       .catch(() => setShowsFailed(true))
       .finally(() => setShowsLoading(false));
   }, [id, dispatch]);
+
+  const { city, cities, setCity } = useCity(allShows);
+  const shows = useMemo(() => allShows.filter(s => !city || s.city === city), [allShows, city]);
 
   const days = useMemo(() => [...new Set(shows.map(dayOf))], [shows]);
   const day = days.includes(chosenDay) ? chosenDay : days[0];
@@ -105,6 +110,8 @@ export default function MovieDetailPage() {
               <div className="chip-scroller" role="group" aria-label="Show date">
                 {days.map(d => <DateButton key={d} day={d} selected={d === day} onClick={() => setChosenDay(d)} />)}
               </div>
+              <span style={{ flex: 1 }} />
+              <CityPicker city={city} cities={cities} setCity={setCity} />
               <input className="input showtimes-search" type="search" placeholder="Search theatres" aria-label="Search theatres"
                      value={theatreSearch} onChange={e => setTheatreSearch(e.target.value)} />
             </div>

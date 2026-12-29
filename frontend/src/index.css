@@ -50,6 +50,8 @@ svg { flex-shrink: 0; }
 .on-leaf { background: var(--leaf); color: var(--paper); --focus: var(--marigold); }
 .skip-link { position: absolute; left: 8px; top: -60px; z-index: 2000; padding: 10px 16px; background: var(--marigold); color: var(--leaf); }
 .skip-link:focus { top: 8px; }
+#main:focus { outline: none; }
+.only-heard { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
 /* ── Text ────────────────────────────────────────────────────── */
 h1, h2, h3 { text-wrap: balance; }
@@ -305,6 +307,9 @@ button.seat:hover { background: var(--petal); }
 .checkout-facts dd { font-size: 1.125rem; font-weight: 600; overflow-wrap: anywhere; }
 .pay-panel { display: flex; flex-direction: column; gap: 18px; }
 .total-line { display: flex; align-items: baseline; justify-content: space-between; padding-bottom: 16px; border-bottom: 2px solid var(--leaf); font-size: 1.125rem; }
+.hold { display: flex; align-items: center; gap: 10px; }
+.hold strong { font-variant-numeric: tabular-nums; }
+.hold.is-short { color: var(--stop); }
 .methods { border: none; }
 .methods legend { margin-bottom: 8px; font-weight: 650; }
 .method { display: flex; align-items: center; gap: 12px; min-height: 54px; padding: 8px 14px; border: 1.5px solid var(--line-strong); cursor: pointer; font-weight: 600; }
@@ -314,6 +319,8 @@ button.seat:hover { background: var(--petal); }
 .method:hover { background: var(--mist); }
 .method:has(input:checked) { background: var(--petal); border-color: var(--leaf); position: relative; }
 .method:has(input:focus-visible) { outline: 3px solid var(--focus); outline-offset: 2px; z-index: 1; }
+.method-name { display: inline-block; }
+.method-name::first-letter { text-transform: uppercase; }
 .method input { width: 20px; height: 20px; margin-left: auto; outline: none; }
 
 /* ── The ticket: leaf body, marigold stub that tears off along the notches ── */
@@ -364,8 +371,21 @@ button.seat:hover { background: var(--petal); }
 .tab[aria-selected="true"] { color: var(--leaf); border-bottom-color: var(--marigold); }
 .tab:focus-visible { outline-offset: -3px; }
 .admin-layout { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: 40px clamp(32px, 6vw, 96px); align-items: start; }
-.steps { list-style: decimal; padding-left: 1.3em; display: flex; flex-direction: column; gap: 10px; margin-top: 14px; }
-.steps li::marker { font-weight: 700; }
+.admin-search { margin-top: 14px; }
+.admin-list { margin-top: 14px; }
+.admin-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 20px; padding: 14px 0; border-top: 1px solid var(--line); }
+.admin-row > :first-child { flex: 1 1 220px; min-width: 0; overflow-wrap: anywhere; }
+.admin-row .actions { gap: 8px; }
+.report-days { max-width: 480px; margin: 16px 0 24px; }
+.totals { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 18px 28px; margin-bottom: 14px; }
+.totals dd { font-size: 2rem; font-weight: 750; font-stretch: 75%; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.table-scroller { overflow-x: auto; margin-top: 28px; }
+.report { width: 100%; max-width: 900px; border-collapse: collapse; }
+.report caption { text-align: left; padding-bottom: 6px; }
+.report th, .report td { padding: 9px 16px 9px 0; border-top: 1px solid var(--line); text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.report th:first-child { text-align: left; white-space: normal; min-width: 180px; }
+.report tbody th { font-weight: 500; }
+.report thead th { font-weight: 650; border-top: none; border-bottom: 1.5px solid var(--line-strong); }
 
 /* ── Screen sizes ────────────────────────────────────────────── */
 /* Large phones held sideways and small tablets */

@@ -73,6 +73,21 @@ class CancellationTests extends IntegrationTest {
         assertThat(statusOf(paid)).isEqualTo(bookingStatusEnum.CONFIRMED);
     }
 
+    @Test
+    void theTimeLeftToPayIsShownUntilItRunsOut() {
+        showEntity show = newShow(LocalDateTime.now().plusDays(2));
+        Long booking = book(alice, show.getId(), firstSeat(show));
+        assertThat(bookingService.getBookingById(alice, booking).getSecondsToPay()).isBetween(590L, 600L);
+        assertThat(bookingService.getUserBookings(alice, 0, 50).get(0).getSecondsToPay()).isBetween(590L, 600L);
+
+        expireHold(show, firstSeat(show));
+        assertThat(bookingService.getBookingById(alice, booking).getSecondsToPay()).isNull();
+
+        Long paid = bookFor(LocalDateTime.now().plusDays(3));
+        pay(alice, paid);
+        assertThat(bookingService.getBookingById(alice, paid).getSecondsToPay()).isNull();
+    }
+
     private Long bookFor(LocalDateTime start) {
         showEntity show = newShow(start);
         return book(alice, show.getId(), firstSeat(show));

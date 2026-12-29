@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
-import { useNavigate, Link } from 'react-router-dom';
+import { useLocation, useNavigate, Link } from 'react-router-dom';
 import ErrorMessage from '../components/common/ErrorMessage';
 import Field from '../components/common/Field';
 import { registerUser, clearError } from '../store/slices/authSlice';
@@ -8,11 +8,12 @@ import { registerUser, clearError } from '../store/slices/authSlice';
 export default function RegisterPage() {
   const dispatch = useDispatch();
   const navigate = useNavigate();
+  const { state } = useLocation(); // { from } when a page needed a login first
   const { loading, error, token } = useSelector(s => s.auth);
   const [form, setForm] = useState({ name: '', email: '', password: '' });
   const set = (name) => (value) => setForm({ ...form, [name]: value });
 
-  useEffect(() => { if (token) navigate('/movies'); }, [token, navigate]);
+  useEffect(() => { if (token) navigate(state?.from || '/movies', { replace: true, state: state?.from?.state }); }, [token, navigate, state]);
   useEffect(() => { return () => dispatch(clearError()); }, [dispatch]);
 
   const handleSubmit = (e) => {
@@ -32,7 +33,7 @@ export default function RegisterPage() {
                  value={form.password} onChange={set('password')} required />
           <button type="submit" className="btn btn-primary btn-lg" disabled={loading}>{loading ? 'Creating your account…' : 'Create account'}</button>
         </form>
-        <p>Already have an account? <Link to="/login" className="text-link">Sign in</Link></p>
+        <p>Already have an account? <Link to="/login" state={state} className="text-link">Sign in</Link></p>
       </div>
     </div>
   );

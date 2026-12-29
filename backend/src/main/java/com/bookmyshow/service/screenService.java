@@ -6,6 +6,7 @@ import com.bookmyshow.dto.seatAvailabilityDto;
 import com.bookmyshow.entity.*;
 import com.bookmyshow.exception.ResourceNotFoundException;
 import com.bookmyshow.repository.*;
+import com.bookmyshow.util.IndiaTime;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
@@ -26,15 +27,18 @@ public class screenService {
     private final theatreRepository theatreRepository;
     private final seatRepository seatRepository;
     private final showSeatInventoryRepository inventoryRepository;
+    private final showRepository showRepository;
 
     public screenService(screenRepository screenRepository,
                          theatreRepository theatreRepository,
                          seatRepository seatRepository,
-                         showSeatInventoryRepository inventoryRepository) {
+                         showSeatInventoryRepository inventoryRepository,
+                         showRepository showRepository) {
         this.screenRepository = screenRepository;
         this.theatreRepository = theatreRepository;
         this.seatRepository = seatRepository;
         this.inventoryRepository = inventoryRepository;
+        this.showRepository = showRepository;
     }
 
     @Transactional
@@ -54,6 +58,26 @@ public class screenService {
         autoGenerateSeats(saved, request.getTotalRows(), request.getTotalSeatsPerRow());
         log.info("Created screen {} with {} seats", saved.getName(), request.getTotalRows() * request.getTotalSeatsPerRow());
         return toDto(saved);
+    }
+
+    @Transactional
+    public screenResponseDto rename(Long id, String name) {
+        screenEntity screen = find(id);
+        screen.setName(name.strip());
+        return toDto(screen);
+    }
+
+    /** Hides the screen. Old bookings and tickets still show it. */
+    @Transactional
+    public void remove(Long id) {
+        screenEntity screen = find(id);
+        long planned = showRepository.countByScreenIdAndStatusAndShowEndTimeAfter(id, showStatusEnum.SCHEDULED, IndiaTime.now());
+        if (planned > 0) throw showService.stillPlanned("screen", planned);
+        screen.setActive(false);
+    }
+
+    private screenEntity find(Long id) {
+        return screenRepository.findById(id).orElseThrow(() -> new ResourceNotFoundException("Screen not found: " + id));
     }
 
     private void autoGenerateSeats(screenEntity screen, int totalRows, int seatsPerRow) {
