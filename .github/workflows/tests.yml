@@ -34,6 +34,19 @@ jobs:
           name: backend
           path: backend/target/*.jar
           retention-days: 3
+      # The log needs a GitHub login. These notes show what failed to everyone.
+      - if: failure()
+        run: |
+          python3 - <<'EOF'
+          import glob, re
+          for file in sorted(glob.glob('target/surefire-reports/*.txt')):
+              report = re.sub(r'\x1b\[[0-9;]*m', '', open(file, encoding='utf-8', errors='replace').read())
+              failed = re.search(r'^com\.bookmyshow\..*<<< (FAILURE|ERROR)!', report, re.M)
+              if failed:
+                  causes = '\n'.join(dict.fromkeys(re.findall(r'^Caused by: .*', report, re.M)))
+                  text = report[failed.start():][:5000] + '\n...\n' + causes[:3000]
+                  print('::error::' + text.replace('%', '%25').replace('\r', '').replace('\n', '%0A'))
+          EOF
       - if: failure()
         uses: actions/upload-artifact@v7
         with:
