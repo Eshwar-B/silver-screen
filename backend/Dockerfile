@@ -30,6 +30,10 @@ RUN apk add --no-cache curl
 COPY --from=builder /app/unpacked/lib lib
 COPY --from=builder /app/unpacked/app.jar app.jar
 
+# Not root: a break-in stays inside this folder
+RUN addgroup -S app && adduser -S app -G app
+USER app
+
 EXPOSE 8080
 
 # Sized for a server with 512 MB: Java needs about 150 MB on top of -Xmx.

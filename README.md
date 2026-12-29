@@ -23,12 +23,11 @@ All services start automatically in the correct order.
 | Service       | URL                              | Credentials          |
 |---------------|----------------------------------|----------------------|
 | Frontend (React) | http://localhost:3000         | Register to use      |
-| Backend API   | http://localhost:8080            | JWT protected        |
-| Grafana       | http://localhost:3001            | admin / admin123     |
-| Prometheus    | http://localhost:9090            | —                    |
-| MySQL         | localhost:3307                   | root / `MYSQL_ROOT_PASSWORD` in `.env` |
-| Redis         | localhost:6379                   | —                    |
-| Kafka         | localhost:9092                   | —                    |
+| Backend API   | http://localhost:3001            | JWT protected        |
+| Grafana       | http://localhost:3002            | admin / `GRAFANA_PASSWORD` in `.env` |
+| Prometheus    | http://localhost:9090            | none, open on this PC only |
+| MySQL         | localhost:3307, open on this PC only | root / `MYSQL_ROOT_PASSWORD` in `.env` |
+| Redis, Kafka  | not open outside Docker          | Redis: `REDIS_PASSWORD` in `.env` |
 
 ---
 
@@ -200,7 +199,8 @@ The website runs on Vercel, the backend on Render, and the database on TiDB Clou
 ## 📊 Monitoring
 
 - **Prometheus**: http://localhost:9090 — scrapes `/actuator/prometheus` every 10s
-- **Grafana**: http://localhost:3001 — add Prometheus datasource → `http://prometheus:9090`
+- **Alerts**: http://localhost:9090/alerts, set in `monitoring/prometheus/alerts.yml`
+- **Grafana**: http://localhost:3002, with the data source and a dashboard already set up
   - Import dashboard ID `12900` for JVM metrics
   - Import dashboard ID `4701` for Spring Boot stats
 
