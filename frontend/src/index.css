@@ -270,7 +270,8 @@ button.avatar:hover { background: var(--marigold-deep); }
   container-type: inline-size; overflow-x: auto; padding: 4px 0 24px;
 }
 .seat-rows { width: max-content; margin: 0 auto; display: flex; flex-direction: column; gap: calc(var(--seat-gap) + 3px); }
-.seat-type { position: sticky; left: 0; margin: 18px 0 2px; font-weight: 650; }
+/* Only as wide as its words: a heading as wide as the map has no room to stay in view while the seats scroll */
+.seat-type { position: sticky; left: 0; width: fit-content; margin: 18px 0 2px; font-weight: 650; }
 .seat-row { display: flex; align-items: center; justify-content: center; gap: 8px; }
 .seat-row-label { width: var(--label); flex-shrink: 0; text-align: center; font-size: 0.875rem; font-weight: 600; color: var(--leaf-soft); }
 .seat-row-seats { display: flex; gap: var(--seat-gap); align-items: center; }
