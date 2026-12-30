@@ -30,8 +30,8 @@ RUN apk add --no-cache curl
 COPY --from=builder /app/unpacked/lib lib
 COPY --from=builder /app/unpacked/app.jar app.jar
 
-# Not root: a break-in stays inside this folder
-RUN addgroup -S app && adduser -S app -G app
+# Not root: a break-in stays inside this folder. The app writes its log file to logs, so that folder is its own.
+RUN addgroup -S app && adduser -S app -G app && mkdir logs && chown app:app logs
 USER app
 
 EXPOSE 8080
