@@ -200,7 +200,8 @@ jobs:
           echo "::error::The booking's events did not arrive through Kafka"
           exit 1
       # The log needs a GitHub login. These notes show what failed to everyone.
-      - if: failure()
+      - name: Show which container failed
+        if: failure()
         run: |
           {
             tail -n 40 start.log
