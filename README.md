@@ -79,7 +79,7 @@ docker compose up --build
 | 29 website tests | `cd frontend`, `npm ci` and `npm test` | Node 22 (20.19 also works) |
 | The whole site in Chrome: sign up, hold a seat, pay, download the ticket, cancel | `npm run test:browser` | the running site |
 
-The tests start their own databases, and for one test their own Kafka. [GitHub Actions](.github/workflows/tests.yml) runs all three on every push.
+The tests start their own databases, and for one test their own Kafka. [GitHub Actions](.github/workflows/tests.yml) runs all three on every push. It also builds and starts the whole Docker setup from above, books a ticket through it and checks that the booking's events went through Kafka.
 
 ### Load test
 
