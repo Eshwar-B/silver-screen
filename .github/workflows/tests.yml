@@ -144,6 +144,88 @@ jobs:
             frontend/playwright-report
             frontend/test-results
 
+  # The tests above run the jar. On 30 December 2026 they passed while the backend's container
+  # could not start. This job does what `docker compose up --build` does on a computer.
+  containers:
+    name: Whole site in containers
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - name: Passwords for this run only
+        run: |
+          {
+            echo "JWT_SECRET=$(openssl rand -base64 48)"
+            echo "MYSQL_ROOT_PASSWORD=$(openssl rand -hex 16)"
+            echo "REDIS_PASSWORD=$(openssl rand -hex 16)"
+            echo "GRAFANA_PASSWORD=$(openssl rand -hex 16)"
+          } > .env
+      - name: Build and start everything
+        run: docker compose --progress plain up --build --detach --wait --wait-timeout 600 2>&1 | tee start.log
+      - name: The website, the backend and the monitoring answer
+        run: |
+          curl -fsS --retry 10 --retry-delay 2 --retry-all-errors http://localhost:3000/ | grep -q 'id="root"'
+          curl -fsS http://localhost:3000/api/actuator/health/liveness
+          movies=$(curl -fsS http://localhost:3000/api/movies | python3 -c 'import json, sys; print(len(json.load(sys.stdin)))')
+          echo " movies: $movies"
+          test "$movies" -gt 0
+          # Not root: see backend/Dockerfile
+          test "$(docker exec bookmyshow-backend id -un)" = app
+          # Prometheus asks the backend every 10 seconds
+          for i in $(seq 12); do
+            if curl -fsS 'http://localhost:9090/api/v1/query?query=up%7Bjob%3D%22bookmyshow-backend%22%7D' | grep -q ',"1"\]'; then seen=yes; break; fi
+            sleep 5
+          done
+          test "$seen" = yes
+          curl -fsS http://localhost:3002/api/health | grep -q '"database": *"ok"'
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Book, pay and cancel like a visitor
+        working-directory: frontend
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+          npm run test:browser
+      - name: The booking went through Kafka
+        run: |
+          # The outbox sends every 2 seconds, then the audit listener writes one line per event
+          for i in $(seq 15); do
+            docker logs bookmyshow-backend > backend.log 2>&1
+            if grep -q 'AUDIT. BOOKING_CREATED' backend.log && grep -q 'AUDIT. PAYMENT_COMPLETED' backend.log && grep -q 'AUDIT. BOOKING_CANCELLED' backend.log; then exit 0; fi
+            sleep 2
+          done
+          echo "::error::The booking's events did not arrive through Kafka"
+          exit 1
+      # The log needs a GitHub login. These notes show what failed to everyone.
+      - if: failure()
+        run: |
+          {
+            tail -n 40 start.log
+            docker compose ps --all --format 'table {{.Name}}\t{{.State}}\t{{.Health}}\t{{.ExitCode}}'
+            for name in $(docker compose ps --all --format '{{.Name}} {{.State}} {{.Health}}' | awk '$2 != "running" || $3 == "unhealthy" || $3 == "starting" { print $1 }'); do
+              echo "--- $name"
+              docker logs --tail 40 "$name" 2>&1
+            done
+            echo "--- backend, last lines"
+            docker logs --tail 40 bookmyshow-backend 2>&1
+          } > containers.log 2>&1 || true
+          python3 - <<'EOF'
+          text = open('containers.log', encoding='utf-8', errors='replace').read()[-9000:]
+          print('::error::' + text.replace('%', '%25').replace('\r', '').replace('\n', '%0A'))
+          EOF
+      - if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: containers
+          path: |
+            start.log
+            containers.log
+            frontend/playwright-report
+            frontend/test-results
+
   # Off until the repository has the variable VERCEL_PROJECT_ID, the variable VERCEL_ORG_ID
   # and the secret VERCEL_TOKEN. The backend needs nothing here: Render waits for these tests itself.
   publish-website:
