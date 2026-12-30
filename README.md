@@ -166,14 +166,16 @@ The website runs on Vercel, the backend on Render, and the database on TiDB Clou
 
 ### Backups
 
-`hosting/backup.ps1` saves the whole database in `backups/` (ignored by git) and keeps the newest 14 copies. It asks for the password each time.
+`hosting/backup.ps1` saves the whole database in `backups/` (ignored by git) and keeps the newest 14 copies. It asks for the password. With `-PasswordFile <file>` it reads the line `DB_PASSWORD=...` from a private file instead, so that a daily task can run it.
 
 ```powershell
 .\hosting\backup.ps1 -HostName <TiDB host> -User <TiDB user>
 .\hosting\backup.ps1 -HostName <TiDB host> -User <TiDB user> -Restore .\backups\<file>.sql -Database silver_screen_restored
 ```
 
-A restore only goes into a new database, never over the old one. It was tested with MySQL 8.4: all 12 tables came back identical, and the backend started on the copy.
+A restore only goes into a new database, never over the old one. Tested on 30 December 2026 with the live database: the copy went back into a second database on TiDB and into MySQL 8.4, and all 12 tables were identical both times. Before that, a copy of a MySQL database was restored and the backend started on it.
+
+`mysqldump --single-transaction` does not work on TiDB: the `UNLOCK TABLES` that mysqldump sends ends the transaction there. On TiDB the script reads the database as it was at one moment through `tidb_snapshot`.
 
 ### Demo data
 
